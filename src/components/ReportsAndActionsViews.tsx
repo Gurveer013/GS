@@ -148,7 +148,7 @@ export const ReportsView: React.FC<{
       </div>
 
       {/* Report Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+      <div role="tablist" aria-label="Report Format" className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
         {(
           [
             ['timeline', 'Full Timeline'],
@@ -159,6 +159,8 @@ export const ReportsView: React.FC<{
           <button
             key={id}
             type="button"
+            role="tab"
+            aria-selected={activeTab === id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
               activeTab === id
@@ -243,7 +245,11 @@ export const ReportsView: React.FC<{
 
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
                 <h2 className="text-base font-semibold">Full Timeline Performance Chart</h2>
-                <div className="h-64 w-full">
+                <div
+                  role="img"
+                  aria-label="Bar chart comparing revenue, expenses, and net profit across the selected timeline"
+                  className="h-64 w-full"
+                >
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={timelineReport.periods}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
@@ -528,6 +534,7 @@ export const ActionTrackerView: React.FC<{
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
   const [outcomeDraft, setOutcomeDraft] = useState<Record<string, string>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Merge persisted action items with live insights so every insight can be tracked immediately
   const combinedItems = useMemo(() => {
@@ -566,6 +573,7 @@ export const ActionTrackerView: React.FC<{
 
   const handleSaveAction = async (item: ActionItem, nextStatus: ActionStatus) => {
     setBusyKey(item.insightKey);
+    setActionError(null);
     try {
       const res = await apiRequest<{ dataset: BusinessDataset }>('/api/actions', {
         method: 'POST',
@@ -577,6 +585,8 @@ export const ActionTrackerView: React.FC<{
         }),
       });
       onDataUpdated(res.dataset);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to save action update.');
     } finally {
       setBusyKey(null);
     }
@@ -590,6 +600,15 @@ export const ActionTrackerView: React.FC<{
           Track key fixes, assign status, and record outcomes.
         </p>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200"
+        >
+          {actionError}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard title="Pending Actions" value={String(combinedItems.filter((a) => a.status === 'pending').length)} tag="Actual Data" />
@@ -607,11 +626,12 @@ export const ActionTrackerView: React.FC<{
                 </div>
                 <h2 className="text-base font-semibold mt-0.5">{item.title}</h2>
               </div>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg" role="group" aria-label={`Status for ${item.title}`}>
                 {(['pending', 'in_progress', 'completed'] as ActionStatus[]).map((st) => (
                   <button
                     key={st}
                     type="button"
+                    aria-pressed={item.status === st}
                     disabled={busyKey === item.insightKey}
                     onClick={() => handleSaveAction(item, st)}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap ${

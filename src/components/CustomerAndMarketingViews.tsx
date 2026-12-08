@@ -45,6 +45,7 @@ export const CustomerIntelligenceView: React.FC<{
           <h2 className="text-base font-semibold">Customer Segmentation</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Customer segments ordered by revenue share</caption>
               <thead className="bg-slate-50 dark:bg-slate-800/60">
                 <tr>
                   <th className="px-3 py-2 font-medium">Segment</th>
@@ -71,6 +72,7 @@ export const CustomerIntelligenceView: React.FC<{
           <h2 className="text-base font-semibold">Top Recorded Buyers</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Top recorded buyers and order totals</caption>
               <thead className="bg-slate-50 dark:bg-slate-800/60">
                 <tr>
                   <th className="px-3 py-2 font-medium">Customer</th>
@@ -192,6 +194,8 @@ export const MarketingIntelligenceView: React.FC<{
           <h2 className="text-base font-semibold">Add Campaign</h2>
           {msg && (
             <div
+              role={msg.type === 'err' ? 'alert' : 'status'}
+              aria-live="polite"
               className={`rounded-lg border p-3 text-xs ${
                 msg.type === 'ok'
                   ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
@@ -267,6 +271,7 @@ export const MarketingIntelligenceView: React.FC<{
       <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Marketing campaigns with spend, attributed revenue, ROI, and CAC</caption>
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Campaign</th>

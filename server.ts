@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import zlib from 'zlib';
+import { fileURLToPath } from 'url';
 import ExcelJS from 'exceljs';
 import {
   type AuthenticatedRequest,
@@ -17,6 +18,7 @@ import {
   sanitizeUser,
   setSessionCookie,
   signSessionToken,
+  timingSafeHexMatch,
   validateEmailFormat,
   validatePasswordStrength,
   verifyPassword,
@@ -26,9 +28,11 @@ import {
   addMarketingCampaign,
   createBusinessWithSampleOrEmpty,
   ensureDemoBusiness,
+  flushDbSync,
   generateId,
   getAudits,
   getBusinessDataset,
+  getBusinessVersion,
   getDbState,
   saveDb,
   type StoredUser,
@@ -37,21 +41,162 @@ import {
   upsertProductSync,
 } from './server/store.ts';
 import { askBusinessAssistant } from './server/ai.ts';
-import { buildAnalyticsSnapshot, computeQuantityFromRevenue } from './src/shared/analyticsEngine.ts';
+import { buildAnalyticsSnapshot } from './src/shared/analyticsEngine.ts';
 import {
-  applyColumnMappings,
   type ColumnMapping,
   detectColumnMappings,
   parseCsvText,
 } from './src/shared/dataProcessor.ts';
 import { createEmptyDataset, createSampleDataset } from './src/shared/sampleDataset.ts';
-import type { BusinessDataset, CurrencyCode, LedgerTransaction, Role } from './src/shared/types.ts';
+import type { AnalyticsSnapshot, BusinessDataset, CurrencyCode, Role } from './src/shared/types.ts';
+import {
+  applyQuickLedgerToDataset,
+  commitUploadBatchToDataset,
+  MAX_UPLOAD_ROWS,
+  redactDatasetForRole,
+  validateCampaignPayload,
+  validateGstConfigPatch,
+} from './src/shared/workspaceService.ts';
 
-const app = express();
+export const app = express();
 const PORT = Number(process.env.PORT || 3000);
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '12mb' }));
+
+// Security headers (iFrame-compatible: no X-Frame-Options)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+// Origin / CORS allowlist & noindex hygiene for /api endpoints
+function parseAllowedOrigins(): Set<string> {
+  const allowed = new Set<string>();
+  const candidates = [process.env.APP_URL || '', ...(process.env.ALLOWED_ORIGINS || '').split(',')];
+  for (const raw of candidates) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    try {
+      allowed.add(new URL(trimmed).origin);
+    } catch {
+      // ignore malformed origin entry
+    }
+  }
+  return allowed;
+}
+
+app.use('/api', (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  if (origin) {
+    const host = typeof req.headers.host === 'string' ? req.headers.host : '';
+    let sameHost = false;
+    try {
+      sameHost = host !== '' && new URL(origin).host === host;
+    } catch {
+      sameHost = false;
+    }
+    const allowedOrigins = parseAllowedOrigins();
+    const isAllowed = sameHost || allowedOrigins.has(origin);
+
+    if (!isAllowed) {
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        return res.status(403).json({ error: 'Cross-origin request denied.' });
+      }
+      if (req.method === 'OPTIONS') {
+        return res.status(403).end();
+      }
+    } else {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+    }
+  }
+  return next();
+});
+
+// Sliding-window rate limiters for auth, upload, and AI routes
+const authAttempts = new Map<string, number[]>();
+const AUTH_WINDOW_MS = 10 * 60 * 1000;
+const AUTH_MAX_ATTEMPTS = 25;
+
+const apiAttempts = new Map<string, number[]>();
+const API_WINDOW_MS = 5 * 60 * 1000;
+const API_MAX_ATTEMPTS = 80;
+
+export function resetAuthRateLimitForTests() {
+  authAttempts.clear();
+  apiAttempts.clear();
+}
+
+function createRateLimiter(bucket: Map<string, number[]>, windowMs: number, maxAttempts: number, message: string) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const key = `${req.ip || 'unknown'}:${req.path}`;
+    const now = Date.now();
+    const recent = (bucket.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxAttempts) {
+      return res.status(429).json({ error: message });
+    }
+    recent.push(now);
+    bucket.set(key, recent);
+    if (bucket.size > 5000) {
+      bucket.clear();
+    }
+    return next();
+  };
+}
+
+const authRateLimiter = createRateLimiter(
+  authAttempts,
+  AUTH_WINDOW_MS,
+  AUTH_MAX_ATTEMPTS,
+  'Too many authentication attempts. Please wait a few minutes and try again.'
+);
+
+const apiRateLimiter = createRateLimiter(
+  apiAttempts,
+  API_WINDOW_MS,
+  API_MAX_ATTEMPTS,
+  'Too many requests. Please slow down and try again shortly.'
+);
+
+// Per-(businessId, role, version) snapshot cache to avoid recomputing analytics on read routes
+const snapshotCache = new Map<string, { version: number; scoped: BusinessDataset; snapshot: AnalyticsSnapshot }>();
+
+function getScopedAnalytics(
+  rawDs: BusinessDataset,
+  role: Role
+): { scoped: BusinessDataset; snapshot: AnalyticsSnapshot } {
+  const version = getBusinessVersion(rawDs.business.id);
+  const cacheKey = `${rawDs.business.id}:${role}`;
+  const cached = snapshotCache.get(cacheKey);
+  if (cached && cached.version === version) {
+    return { scoped: cached.scoped, snapshot: cached.snapshot };
+  }
+  const scoped = redactDatasetForRole(rawDs, role);
+  const snapshot = buildAnalyticsSnapshot(scoped);
+  if (snapshotCache.size > 200) {
+    snapshotCache.clear();
+  }
+  snapshotCache.set(cacheKey, { version, scoped, snapshot });
+  return { scoped, snapshot };
+}
 
 // Compress API JSON responses > 1 KB to cut payload transfer time by ~8-10x
 app.use('/api', (req, res, next) => {
@@ -61,69 +206,29 @@ app.use('/api', (req, res, next) => {
   }
   const origJson = res.json.bind(res);
   res.json = ((body: unknown) => {
-    const raw = JSON.stringify(body);
-    if (raw.length < 1024) {
-      return origJson(body);
-    }
-    zlib.gzip(Buffer.from(raw, 'utf8'), (err, compressed) => {
-      if (err || res.headersSent) {
-        if (!res.headersSent) origJson(body);
-        return;
+    try {
+      const raw = JSON.stringify(body);
+      if (!raw || raw.length < 1024 || res.headersSent) {
+        return origJson(body);
       }
+      const compressed = zlib.gzipSync(Buffer.from(raw, 'utf8'));
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Vary', 'Accept-Encoding');
-      res.send(compressed);
-    });
-    return res;
+      return res.send(compressed);
+    } catch {
+      if (!res.headersSent) {
+        return origJson(body);
+      }
+      return res;
+    }
   }) as typeof res.json;
   next();
 });
 
-function redactDatasetForRole(ds: BusinessDataset, role: Role): BusinessDataset {
-  if (role === 'owner') return ds;
-
-  if (role === 'employee') {
-    // Employee: Inventory Intelligence ONLY (no purchaseCost, no transactions, no campaigns, no tax)
-    return {
-      business: ds.business,
-      products: ds.products.map((p) => ({
-        ...p,
-        purchaseCost: null,
-      })),
-      transactions: [],
-      campaigns: [],
-      actions: [],
-      gstConfig: {
-        businessId: ds.business.id,
-        registrationStatus: 'unregistered',
-        defaultRate: 0,
-        supplyType: 'intra_state',
-      },
-      uploadBatches: [],
-    };
-  }
-
-  // Manager: Sales, Inventory, Customer, Marketing (no expense records, no GST, no upload batches)
-  return {
-    business: ds.business,
-    products: ds.products,
-    transactions: ds.transactions.filter((t) => t.type === 'sale'),
-    campaigns: ds.campaigns,
-    actions: [],
-    gstConfig: {
-      businessId: ds.business.id,
-      registrationStatus: 'unregistered',
-      defaultRate: 0,
-      supplyType: 'intra_state',
-    },
-    uploadBatches: [],
-  };
-}
-
 // ---------------- AUTHENTICATION & PASSWORD ROUTES ----------------
 
-app.post('/api/auth/signup', async (req, res) => {
+app.post('/api/auth/signup', authRateLimiter, async (req, res) => {
   const { fullName, businessName, email, password, confirmPassword, category, loadSample } = req.body || {};
 
   if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
@@ -174,7 +279,7 @@ app.post('/api/auth/signup', async (req, res) => {
   };
   db.users.push(newUser);
   addAuditRecord(businessId, { id: userId, fullName: newUser.fullName, role: 'owner' }, 'OWNER_SIGNUP', businessName.trim(), 'Registered business workspace.');
-  await saveDb();
+  await saveDb(businessId);
 
   const token = signSessionToken({ userId, businessId, role: 'owner' });
   setSessionCookie(req, res, token, true);
@@ -185,7 +290,7 @@ app.post('/api/auth/signup', async (req, res) => {
   });
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authRateLimiter, async (req, res) => {
   const { email, password, remember } = req.body || {};
   if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
     return res.status(400).json({ error: 'Email/login ID and password are required.' });
@@ -217,7 +322,7 @@ app.post('/api/auth/login', async (req, res) => {
   });
 });
 
-app.post('/api/auth/demo-session', async (req, res) => {
+app.post('/api/auth/demo-session', apiRateLimiter, async (req, res) => {
   const requestedRole: Role =
     req.body?.role === 'manager' || req.body?.role === 'employee' ? req.body.role : 'owner';
   const demoBusinessId = 'demo-urbancart-retail';
@@ -239,8 +344,7 @@ app.post('/api/auth/demo-session', async (req, res) => {
   });
   setSessionCookie(req, res, token, true);
 
-  const scopedDataset = redactDatasetForRole(ds, requestedRole);
-  const snapshot = buildAnalyticsSnapshot(scopedDataset);
+  const { scoped: scopedDataset, snapshot } = getScopedAnalytics(ds, requestedRole);
 
   return res.json({
     token,
@@ -272,13 +376,12 @@ app.get('/api/auth/session', (req, res) => {
   }
   const ds = getBusinessDataset(resolved.currentUser.businessId);
   const includeWorkspace = req.query.includeWorkspace === '1' && ds && !resolved.currentUser.mustChangePassword;
-  const scopedDataset = includeWorkspace ? redactDatasetForRole(ds, resolved.currentUser.role) : undefined;
-  const snapshot = scopedDataset ? buildAnalyticsSnapshot(scopedDataset) : undefined;
+  const cached = includeWorkspace && ds ? getScopedAnalytics(ds, resolved.currentUser.role) : undefined;
   return res.json({
     authenticated: true,
     user: resolved.currentUser,
     business: ds?.business || null,
-    ...(scopedDataset ? { dataset: scopedDataset, snapshot } : {}),
+    ...(cached ? { dataset: cached.scoped, snapshot: cached.snapshot } : {}),
   });
 });
 
@@ -318,36 +421,33 @@ app.post('/api/auth/change-password', requireAuth, async (req: AuthenticatedRequ
   return res.json({ ok: true, user: sanitizeUser(user) });
 });
 
-app.post('/api/auth/forgot-password', async (req, res) => {
+app.post('/api/auth/forgot-password', authRateLimiter, async (req, res) => {
   const { email } = req.body || {};
   if (!email || typeof email !== 'string') {
     return res.status(400).json({ error: 'Please enter your account email or login ID.' });
   }
   const normalized = email.trim().toLowerCase();
   const user = getDbState().users.find((u) => u.email.toLowerCase() === normalized);
-  if (!user) {
-    return res.json({
-      ok: true,
-      message: 'If a matching registered account exists, a reset code is issued.',
-      deliveryMode: 'application-credential-notice',
-    });
-  }
-
-  const resetCode = crypto.randomBytes(4).toString('hex').toUpperCase();
-  user.resetTokenHash = crypto.createHash('sha256').update(resetCode).digest('hex');
-  user.resetTokenExpiresAt = Date.now() + 15 * 60 * 1000;
-  await saveDb();
-
-  return res.json({
+  const genericResponse = {
     ok: true,
     deliveryMode: 'application-credential-notice',
     message:
-      'No external email server is configured in this deployment. Use the one-time application recovery code below within 15 minutes to reset your password.',
-    recoveryCode: resetCode,
-  });
+      'If a matching registered account exists, a 15-minute recovery request has been logged. Contact your business owner or configure external mail delivery to issue recovery codes.',
+  };
+  if (!user) {
+    return res.json(genericResponse);
+  }
+
+  const resetCode = crypto.randomBytes(6).toString('hex').toUpperCase();
+  user.resetTokenHash = crypto.createHash('sha256').update(resetCode).digest('hex');
+  user.resetTokenExpiresAt = Date.now() + 15 * 60 * 1000;
+  user.resetAttempts = 0;
+  await saveDb();
+
+  return res.json(genericResponse);
 });
 
-app.post('/api/auth/reset-password', async (req, res) => {
+app.post('/api/auth/reset-password', authRateLimiter, async (req, res) => {
   const { email, recoveryCode, newPassword, confirmPassword } = req.body || {};
   if (!email || !recoveryCode || !newPassword) {
     return res.status(400).json({ error: 'Email, recovery code, and new password are required.' });
@@ -363,11 +463,24 @@ app.post('/api/auth/reset-password', async (req, res) => {
   if (!user || !user.resetTokenHash || !user.resetTokenExpiresAt) {
     return res.status(400).json({ error: 'Invalid or expired recovery code.' });
   }
+  if ((user.resetAttempts || 0) >= 5) {
+    user.resetTokenHash = undefined;
+    user.resetTokenExpiresAt = undefined;
+    user.resetAttempts = undefined;
+    await saveDb();
+    return res.status(429).json({ error: 'Too many invalid recovery attempts. Request a new recovery code.' });
+  }
   if (Date.now() > user.resetTokenExpiresAt) {
+    user.resetTokenHash = undefined;
+    user.resetTokenExpiresAt = undefined;
+    user.resetAttempts = undefined;
+    await saveDb();
     return res.status(400).json({ error: 'Recovery code has expired. Request a new code.' });
   }
   const candidateHash = crypto.createHash('sha256').update(String(recoveryCode).trim().toUpperCase()).digest('hex');
-  if (candidateHash !== user.resetTokenHash) {
+  if (!timingSafeHexMatch(candidateHash, user.resetTokenHash)) {
+    user.resetAttempts = (user.resetAttempts || 0) + 1;
+    await saveDb();
     return res.status(400).json({ error: 'Invalid recovery code.' });
   }
 
@@ -375,6 +488,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
   user.mustChangePassword = false;
   user.resetTokenHash = undefined;
   user.resetTokenExpiresAt = undefined;
+  user.resetAttempts = undefined;
   await saveDb();
 
   return res.json({ ok: true, message: 'Password reset successfully. You can now log in.' });
@@ -502,8 +616,7 @@ app.get('/api/workspace/bootstrap', requireAuth, (req: AuthenticatedRequest, res
   const rawDs = getBusinessDataset(bizId);
   if (!rawDs) return res.status(404).json({ error: 'Business workspace not found.' });
 
-  const scopedDataset = redactDatasetForRole(rawDs, role);
-  const snapshot = buildAnalyticsSnapshot(scopedDataset);
+  const { scoped: scopedDataset, snapshot } = getScopedAnalytics(rawDs, role);
 
   return res.json({
     user: req.currentUser,
@@ -523,11 +636,11 @@ app.post('/api/workspace/load-sample', requireAuth, requireRole(['owner']), asyn
   }
   getDbState().businesses[bizId] = sample;
   addAuditRecord(bizId, req.currentUser!, 'SAMPLE_DATA_LOADED', sample.business.name, 'Loaded 14-month sample retail dataset.');
-  await saveDb();
+  await saveDb(bizId);
 
   return res.json({
     dataset: sample,
-    snapshot: buildAnalyticsSnapshot(sample),
+    snapshot: getScopedAnalytics(sample, 'owner').snapshot,
   });
 });
 
@@ -546,11 +659,11 @@ app.post('/api/workspace/clear', requireAuth, requireRole(['owner']), async (req
   }
   getDbState().businesses[bizId] = empty;
   addAuditRecord(bizId, req.currentUser!, 'WORKSPACE_CLEARED', empty.business.name, 'Cleared existing data to start with custom entries.');
-  await saveDb();
+  await saveDb(bizId);
 
   return res.json({
     dataset: empty,
-    snapshot: buildAnalyticsSnapshot(empty),
+    snapshot: getScopedAnalytics(empty, 'owner').snapshot,
   });
 });
 
@@ -561,19 +674,19 @@ app.patch('/api/workspace/settings', requireAuth, requireRole(['owner']), async 
 
   const { businessName, category, currency } = req.body || {};
   if (typeof businessName === 'string' && businessName.trim().length >= 2) {
-    ds.business.name = businessName.trim();
+    ds.business.name = businessName.trim().slice(0, 100);
   }
   if (typeof category === 'string' && category.trim().length >= 2) {
-    ds.business.category = category.trim();
+    ds.business.category = category.trim().slice(0, 60);
   }
   if (currency && ['INR', 'USD', 'EUR', 'GBP'].includes(currency)) {
     ds.business.currency = currency as CurrencyCode;
   }
 
   addAuditRecord(bizId, req.currentUser!, 'BUSINESS_SETTINGS_UPDATED', ds.business.name, `Currency=${ds.business.currency}, Category=${ds.business.category}`);
-  await saveDb();
+  await saveDb(bizId);
 
-  return res.json({ business: ds.business, snapshot: buildAnalyticsSnapshot(ds) });
+  return res.json({ business: ds.business, snapshot: getScopedAnalytics(ds, 'owner').snapshot });
 });
 
 app.get('/api/audit', requireAuth, requireRole(['owner']), (req: AuthenticatedRequest, res) => {
@@ -582,28 +695,48 @@ app.get('/api/audit', requireAuth, requireRole(['owner']), (req: AuthenticatedRe
 
 // ---------------- UPLOAD DATA & QUICK BUSINESS LEDGER ----------------
 
-app.post('/api/upload/parse', requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
+app.post('/api/upload/parse', apiRateLimiter, requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
   const { filename, fileType, contentBase64, textContent } = req.body || {};
   if (!filename || typeof filename !== 'string') {
     return res.status(400).json({ error: 'Filename is required.' });
   }
 
+  const lowerName = path.basename(filename).toLowerCase();
+  const decodedBytes =
+    typeof textContent === 'string'
+      ? Buffer.byteLength(textContent, 'utf8')
+      : Buffer.from(String(contentBase64 || ''), 'base64').byteLength;
+
+  if (decodedBytes > MAX_UPLOAD_BYTES) {
+    return res.status(400).json({ error: 'Uploaded file exceeds the 8 MB safety limit.' });
+  }
+
   try {
     let headers: string[] = [];
     let rawRows: Record<string, string>[] = [];
-    const lowerName = filename.toLowerCase();
 
-    if (lowerName.endsWith('.csv') || fileType === 'text/csv') {
-      const csvStr =
+    if (lowerName.endsWith('.csv') || (!lowerName.includes('.') && fileType === 'text/csv')) {
+      const buf =
         typeof textContent === 'string'
-          ? textContent
-          : Buffer.from(String(contentBase64 || ''), 'base64').toString('utf8');
-      const parsed = parseCsvText(csvStr);
+          ? Buffer.from(textContent, 'utf8')
+          : Buffer.from(String(contentBase64 || ''), 'base64');
+      if (buf.includes(0)) {
+        return res.status(400).json({ error: 'CSV file appears to contain invalid binary bytes.' });
+      }
+      const parsed = parseCsvText(buf.toString('utf8'));
       headers = parsed.headers;
       rawRows = parsed.rows;
-    } else if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+    } else if (lowerName.endsWith('.xls')) {
+      return res.status(400).json({
+        error: 'Legacy binary .xls files are not supported. Please save your workbook as .xlsx or .csv and upload again.',
+      });
+    } else if (lowerName.endsWith('.xlsx')) {
       if (!contentBase64) return res.status(400).json({ error: 'Missing Excel file payload.' });
       const buf = Buffer.from(String(contentBase64), 'base64');
+      // .xlsx files are OOXML zip archives starting with PK\x03\x04
+      if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b) {
+        return res.status(400).json({ error: 'Invalid Excel (.xlsx) file signature.' });
+      }
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(buf as unknown as ArrayBuffer);
       const sheet = workbook.worksheets[0];
@@ -617,7 +750,7 @@ app.post('/api/upload/parse', requireAuth, requireRole(['owner']), async (req: A
       headers = colKeys.filter(Boolean);
 
       sheet.eachRow((row, rowNumber) => {
-        if (rowNumber === 1) return;
+        if (rowNumber === 1 || rawRows.length >= MAX_UPLOAD_ROWS) return;
         const obj: Record<string, string> = {};
         let nonEmpty = false;
         headers.forEach((h, idx) => {
@@ -634,6 +767,9 @@ app.post('/api/upload/parse', requireAuth, requireRole(['owner']), async (req: A
     } else if (lowerName.endsWith('.pdf') || fileType === 'application/pdf') {
       if (!contentBase64) return res.status(400).json({ error: 'Missing PDF file payload.' });
       const buf = Buffer.from(String(contentBase64), 'base64');
+      if (buf.length < 5 || buf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+        return res.status(400).json({ error: 'Invalid PDF file signature.' });
+      }
       const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
       const doc = await pdfjsLib.getDocument({
         data: new Uint8Array(buf),
@@ -660,12 +796,11 @@ app.post('/api/upload/parse', requireAuth, requireRole(['owner']), async (req: A
         if (lineTokens.length > 0) lines.push(lineTokens.join(' | '));
       }
 
-      // Extract structured lines (comma, tab, or pipe separated)
       const tabularLines = lines.filter((l) => l.includes('|') || l.includes(','));
       if (tabularLines.length >= 2) {
         const delim = tabularLines[0].includes('|') ? '|' : ',';
         headers = tabularLines[0].split(delim).map((s) => s.trim()).filter(Boolean);
-        for (let i = 1; i < tabularLines.length; i++) {
+        for (let i = 1; i < tabularLines.length && rawRows.length < MAX_UPLOAD_ROWS; i++) {
           const vals = tabularLines[i].split(delim).map((s) => s.trim());
           if (vals.length >= 2) {
             const rowObj: Record<string, string> = {};
@@ -676,9 +811,9 @@ app.post('/api/upload/parse', requireAuth, requireRole(['owner']), async (req: A
           }
         }
       } else {
-        // Fallback line-by-line regex extraction for date + text + number
         headers = ['Date', 'Description', 'Amount'];
         for (const line of lines) {
+          if (rawRows.length >= MAX_UPLOAD_ROWS) break;
           const m = line.match(/(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\s+(.+?)\s+([0-9,]+\.?\d*)$/);
           if (m) {
             rawRows.push({ Date: m[1], Description: m[2], Amount: m[3] });
@@ -696,113 +831,62 @@ app.post('/api/upload/parse', requireAuth, requireRole(['owner']), async (req: A
       });
     }
 
+    if (rawRows.length > MAX_UPLOAD_ROWS) {
+      return res.status(400).json({
+        error: `Upload contains more than ${MAX_UPLOAD_ROWS} rows. Split the file into smaller batches.`,
+      });
+    }
+
     const preview = detectColumnMappings(headers, rawRows);
     return res.json({ preview });
   } catch (err) {
     return res.status(400).json({
-      error: `Failed to parse "${filename}": ${err instanceof Error ? err.message : 'Invalid file structure'}.`,
+      error: `Failed to parse "${path.basename(filename)}": ${err instanceof Error ? err.message : 'Invalid file structure'}.`,
     });
   }
 });
 
-app.post('/api/upload/commit', requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
+app.post('/api/upload/commit', apiRateLimiter, requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
   const bizId = req.currentUser!.businessId;
   const ds = getBusinessDataset(bizId);
   if (!ds) return res.status(404).json({ error: 'Business workspace not found.' });
 
   const { filename, fileType, rawRows, mappings, replaceExisting, deduplicate } = req.body || {};
-  if (!Array.isArray(rawRows) || !mappings) {
+  if (!Array.isArray(rawRows) || !mappings || typeof mappings !== 'object') {
     return res.status(400).json({ error: 'Uploaded rows and column mappings are required.' });
   }
 
-  const colMap = mappings as ColumnMapping;
-  const preview = detectColumnMappings(Object.keys(rawRows[0] || {}), rawRows);
-  const normalized = applyColumnMappings(rawRows, colMap, deduplicate !== false);
+  const safeFilename = path.basename(String(filename || 'uploaded_data.csv')).slice(0, 120);
+  const result = commitUploadBatchToDataset(
+    ds,
+    {
+      filename: safeFilename,
+      fileType: String(fileType || 'CSV/Excel').slice(0, 60),
+      rawRows: rawRows as Record<string, string>[],
+      mappings: mappings as ColumnMapping,
+      replaceExisting: Boolean(replaceExisting),
+      deduplicate: deduplicate !== false,
+    },
+    generateId
+  );
 
-  if (normalized.transactions.length === 0) {
-    return res.status(400).json({
-      error: 'Zero valid financial rows remained after applying mappings. Please check your Revenue/Expense/Amount column selection.',
-    });
+  if (result.error || !result.importSummary) {
+    return res.status(400).json({ error: result.error || 'Failed to commit uploaded dataset.' });
   }
 
-  if (replaceExisting) {
-    ds.transactions = [];
-    ds.products = [];
-    ds.uploadBatches = [];
-  }
-
-  const batchId = generateId('batch');
-  for (const item of normalized.transactions) {
-    let productId: string | undefined;
-    if (item.productName) {
-      const prod = upsertProductSync(bizId, {
-        name: item.productName,
-        category: item.category,
-        sellingPrice: item.unitPrice ?? null,
-        purchaseCost: item.unitCost ?? null,
-        stockQty: item.stockQty ?? null,
-      });
-      productId = prod?.id;
-    }
-
-    const tx: LedgerTransaction = {
-      id: generateId('tx'),
-      businessId: bizId,
-      date: item.date,
-      type: item.type,
-      category: item.category,
-      description: item.description,
-      productId,
-      productName: item.productName,
-      quantity: item.quantity ?? null,
-      unitPrice: item.unitPrice ?? null,
-      unitCost: item.unitCost ?? null,
-      amount: item.amount,
-      gstRate: item.gstRate ?? null,
-      isTaxable: item.gstRate !== 0,
-      customerName: item.customerName,
-      customerId: item.customerName ? `cust-${item.customerName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined,
-      source: 'upload',
-      batchId,
-    };
-    ds.transactions.push(tx);
-  }
-
-  ds.uploadBatches.push({
-    id: batchId,
-    businessId: bizId,
-    filename: String(filename || 'uploaded_data.csv'),
-    fileType: String(fileType || 'CSV/Excel'),
-    uploadedAt: new Date().toISOString(),
-    rawRowCount: rawRows.length,
-    cleanRowCount: normalized.transactions.length,
-    duplicateCount: preview.duplicateCount,
-    missingValueCount: preview.missingValueCount,
-    unusualValueCount: preview.unusualValueCount,
-    dataQualityScore: preview.dataQualityScore,
-    columnMappings: colMap as Record<string, string>,
-    warnings: [...preview.warnings, ...normalized.warnings, ...normalized.autoCorrections],
-    rawPreview: rawRows.slice(0, 6),
-  });
-
-  ds.business.isDemo = false;
   addAuditRecord(
     bizId,
     req.currentUser!,
     'DATA_UPLOADED',
-    String(filename || 'upload'),
-    `Imported ${normalized.transactions.length} records (Quality Score ${preview.dataQualityScore}/100, skipped ${normalized.skippedRows}).`
+    safeFilename,
+    `Imported ${result.importSummary.importedCount} records (Quality Score ${result.importSummary.dataQualityScore}/100, skipped ${result.importSummary.skippedRows}).`
   );
-  await saveDb();
+  await saveDb(bizId);
 
   return res.json({
     dataset: ds,
-    snapshot: buildAnalyticsSnapshot(ds),
-    importSummary: {
-      importedCount: normalized.transactions.length,
-      skippedRows: normalized.skippedRows,
-      dataQualityScore: preview.dataQualityScore,
-    },
+    snapshot: getScopedAnalytics(ds, 'owner').snapshot,
+    importSummary: result.importSummary,
   });
 });
 
@@ -811,242 +895,24 @@ app.post('/api/ledger/quick', requireAuth, requireRole(['owner']), async (req: A
   const ds = getBusinessDataset(bizId);
   if (!ds) return res.status(404).json({ error: 'Business not found.' });
 
-  const {
-    month,
-    year,
-    date,
-    totalMonthlyRevenue,
-    replaceExisting,
-    customerName,
-    items,
-    expenseAmount,
-    expenseCategory,
-    expenseDescription,
-    gstRate,
-  } = req.body || {};
-
-  let cleanMonth: string | null = null;
-  if (typeof month === 'string' && /^\d{4}-\d{2}$/.test(month.trim())) {
-    cleanMonth = month.trim();
-  } else if (
-    year !== undefined &&
-    month !== undefined &&
-    /^\d{4}$/.test(String(year).trim()) &&
-    /^\d{1,2}$/.test(String(month).trim())
-  ) {
-    const mNum = Number(month);
-    if (mNum >= 1 && mNum <= 12) {
-      cleanMonth = `${String(year).trim()}-${String(mNum).padStart(2, '0')}`;
-    }
+  const applied = applyQuickLedgerToDataset(ds, req.body || {}, generateId);
+  if (applied.error) {
+    return res.status(400).json({ error: applied.error });
   }
 
-  const cleanDate = cleanMonth
-    ? `${cleanMonth}-01`
-    : typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
-    ? date.trim()
-    : `${new Date().toISOString().slice(0, 7)}-01`;
-
-  const parseNum = (val: unknown): number | null => {
-    if (val === '' || val === null || val === undefined) return null;
-    const n = Number(val);
-    return Number.isFinite(n) ? n : NaN;
-  };
-
-  const monthlyRevTotal = parseNum(totalMonthlyRevenue);
-  if (monthlyRevTotal !== null && (Number.isNaN(monthlyRevTotal) || monthlyRevTotal < 0)) {
-    return res.status(400).json({ error: 'Total Revenue per Month must be a non-negative number.' });
-  }
-
-  const parsedExpense = parseNum(expenseAmount);
-  if (parsedExpense !== null && (Number.isNaN(parsedExpense) || parsedExpense < 0)) {
-    return res.status(400).json({ error: 'Expense amount must be a non-negative number.' });
-  }
-
-  const productLines = Array.isArray(items) ? items : [];
-  const validatedLines: Array<{
-    productName: string;
-    revenuePerProduct: number | null;
-    pricePerProduct: number | null;
-    unitCost: number | null;
-    quantity: number | null;
-  }> = [];
-
-  let productRevenueSum = 0;
-
-  for (const line of productLines) {
-    const productName = typeof line?.productName === 'string' ? line.productName.trim() : '';
-    const revenuePerProduct = parseNum(line?.revenuePerProduct);
-    const pricePerProduct = parseNum(line?.pricePerProduct);
-    const unitCost = parseNum(line?.purchaseCost);
-    const explicitQty = parseNum(line?.quantity);
-
-    if (!productName && revenuePerProduct === null && pricePerProduct === null && explicitQty === null) {
-      continue;
-    }
-
-    if (
-      (revenuePerProduct !== null && (Number.isNaN(revenuePerProduct) || revenuePerProduct < 0)) ||
-      (pricePerProduct !== null && (Number.isNaN(pricePerProduct) || pricePerProduct < 0)) ||
-      (unitCost !== null && (Number.isNaN(unitCost) || unitCost < 0)) ||
-      (explicitQty !== null && (Number.isNaN(explicitQty) || explicitQty < 0))
-    ) {
-      return res.status(400).json({ error: 'Revenue, Price per Product, and Cost must be non-negative numbers.' });
-    }
-
-    let lineRev: number | null = null;
-    let computedQty: number | null = null;
-
-    if (revenuePerProduct !== null) {
-      if (revenuePerProduct > 0 && (pricePerProduct === null || pricePerProduct <= 0)) {
-        return res.status(400).json({
-          error: `Enter a Price per Product greater than 0 to auto-generate quantity${productName ? ` for "${productName}"` : ''}.`,
-        });
-      }
-      lineRev = Math.round(revenuePerProduct * 100) / 100;
-      computedQty = pricePerProduct !== null && pricePerProduct > 0
-        ? computeQuantityFromRevenue(lineRev, pricePerProduct)
-        : 0;
-    } else if (explicitQty !== null && pricePerProduct !== null && explicitQty > 0) {
-      computedQty = explicitQty;
-      lineRev = Math.round(explicitQty * pricePerProduct * 100) / 100;
-    }
-
-    if (lineRev !== null && lineRev > 0) {
-      productRevenueSum += lineRev;
-    }
-
-    validatedLines.push({
-      productName,
-      revenuePerProduct: lineRev,
-      pricePerProduct,
-      unitCost,
-      quantity: computedQty,
-    });
-  }
-
-  if (monthlyRevTotal !== null && productRevenueSum > monthlyRevTotal + 0.01) {
-    return res.status(400).json({
-      error: 'Product revenues exceed Total Revenue per Month. Increase Total Revenue per Month or lower product revenues.',
-    });
-  }
-
-  const orderId = generateId('ORD');
-  const addedTx: LedgerTransaction[] = [];
-  const defaultGst = gstRate !== undefined && gstRate !== null && gstRate !== '' ? Number(gstRate) : ds.gstConfig.defaultRate;
-
-  // Check there is at least one valid sale, total revenue, product, or expense before mutating
-  const hasAnyContent =
-    (monthlyRevTotal !== null && monthlyRevTotal > 0) ||
-    (parsedExpense !== null && parsedExpense > 0) ||
-    validatedLines.some((l) => Boolean(l.productName) || (l.revenuePerProduct !== null && l.revenuePerProduct > 0));
-
-  if (!hasAnyContent) {
-    return res.status(400).json({ error: 'Enter Total Revenue per Month, a product entry, or an expense amount.' });
-  }
-
-  if (replaceExisting === true) {
-    ds.transactions = [];
-    ds.products = [];
-    ds.campaigns = [];
-    ds.actions = [];
-    ds.uploadBatches = [];
-    ds.business.name = ds.business.name.replace(/\s*\(Sample\)$/i, '') || ds.business.name;
-  }
-
-  for (const line of validatedLines) {
-    let syncedProd = null;
-    if (line.productName) {
-      syncedProd = upsertProductSync(bizId, {
-        name: line.productName,
-        sellingPrice: line.pricePerProduct,
-        purchaseCost: line.unitCost,
-      });
-    }
-
-    if (line.revenuePerProduct !== null && line.revenuePerProduct > 0 && line.quantity !== null && line.quantity > 0) {
-      const tx: LedgerTransaction = {
-        id: generateId('tx'),
-        businessId: bizId,
-        date: cleanDate,
-        type: 'sale',
-        category: syncedProd?.category || 'Retail Sale',
-        description: `Monthly Entry: ${line.productName || 'Product Sale'}`,
-        productId: syncedProd?.id,
-        productName: syncedProd?.name || line.productName || undefined,
-        quantity: line.quantity,
-        unitPrice: line.pricePerProduct,
-        unitCost: line.unitCost ?? syncedProd?.purchaseCost ?? null,
-        amount: line.revenuePerProduct,
-        gstRate: defaultGst,
-        isTaxable: true,
-        customerName: typeof customerName === 'string' && customerName.trim() ? customerName.trim() : undefined,
-        customerId:
-          typeof customerName === 'string' && customerName.trim()
-            ? `cust-${customerName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
-            : undefined,
-        orderId,
-        source: 'quick-ledger',
-      };
-      ds.transactions.push(tx);
-      addedTx.push(tx);
-    }
-  }
-
-  if (monthlyRevTotal !== null && monthlyRevTotal - productRevenueSum > 0.01) {
-    const remainder = Math.round((monthlyRevTotal - productRevenueSum) * 100) / 100;
-    const summaryTx: LedgerTransaction = {
-      id: generateId('tx'),
-      businessId: bizId,
-      date: cleanDate,
-      type: 'sale',
-      category: 'Retail Sale',
-      description: productRevenueSum > 0 ? 'Unallocated Monthly Revenue' : 'Monthly Total Revenue',
-      amount: remainder,
-      gstRate: defaultGst,
-      isTaxable: true,
-      customerName: typeof customerName === 'string' && customerName.trim() ? customerName.trim() : undefined,
-      orderId,
-      source: 'quick-ledger',
-    };
-    ds.transactions.push(summaryTx);
-    addedTx.push(summaryTx);
-  }
-
-  if (parsedExpense !== null && parsedExpense > 0) {
-    const expTx: LedgerTransaction = {
-      id: generateId('tx'),
-      businessId: bizId,
-      date: cleanDate,
-      type: 'expense',
-      category: typeof expenseCategory === 'string' && expenseCategory.trim() ? expenseCategory.trim() : 'Operating Expense',
-      description: typeof expenseDescription === 'string' && expenseDescription.trim() ? expenseDescription.trim() : 'Monthly Expense',
-      amount: Math.round(parsedExpense * 100) / 100,
-      gstRate: defaultGst,
-      isTaxable: true,
-      source: 'quick-ledger',
-    };
-    ds.transactions.push(expTx);
-    addedTx.push(expTx);
-  }
-
-  if (addedTx.length === 0 && validatedLines.every((l) => !l.productName)) {
-    return res.status(400).json({ error: 'Enter Total Revenue per Month, a product entry, or an expense amount.' });
-  }
-
-  ds.business.isDemo = false;
   addAuditRecord(
     bizId,
     req.currentUser!,
     'QUICK_LEDGER_ADDED',
-    cleanDate,
-    `Recorded ${addedTx.length} monthly entry transaction(s) for ${cleanMonth || cleanDate} and synced ${validatedLines.length} product line(s).`
+    applied.cleanDate,
+    `Recorded ${applied.addedCount} monthly entry transaction(s) for ${applied.cleanMonth || applied.cleanDate} and synced ${applied.syncedLines} product line(s).`
   );
-  await saveDb();
+  await saveDb(bizId);
 
   return res.json({
     dataset: ds,
-    snapshot: buildAnalyticsSnapshot(ds),
-    addedCount: addedTx.length,
+    snapshot: getScopedAnalytics(ds, 'owner').snapshot,
+    addedCount: applied.addedCount,
   });
 });
 
@@ -1066,11 +932,11 @@ app.delete('/api/transactions/:id', requireAuth, requireRole(['owner']), async (
     removed.date,
     `Deleted ${removed.type} entry "${removed.productName || removed.description}" (${removed.amount}).`
   );
-  await saveDb();
+  await saveDb(bizId);
 
   return res.json({
     dataset: ds,
-    snapshot: buildAnalyticsSnapshot(ds),
+    snapshot: getScopedAnalytics(ds, 'owner').snapshot,
   });
 });
 
@@ -1080,8 +946,7 @@ app.get('/api/inventory', requireAuth, requireRole(['owner', 'manager', 'employe
   const role = req.currentUser!.role;
   const ds = getBusinessDataset(req.currentUser!.businessId);
   if (!ds) return res.status(404).json({ error: 'Business not found.' });
-  const scoped = redactDatasetForRole(ds, role);
-  const snapshot = buildAnalyticsSnapshot(scoped);
+  const { scoped, snapshot } = getScopedAnalytics(ds, role);
   return res.json({
     products: snapshot.products,
     rawProducts: scoped.products,
@@ -1129,13 +994,13 @@ app.post('/api/inventory', requireAuth, requireRole(['owner', 'manager']), async
     savedProd.name,
     `Stock=${savedProd.stockQty ?? 'N/A'}, Price=${savedProd.sellingPrice ?? 'N/A'}, Reorder=${savedProd.reorderLevel ?? 'N/A'}`
   );
-  await saveDb();
+  await saveDb(bizId);
 
-  const scoped = redactDatasetForRole(getBusinessDataset(bizId)!, req.currentUser!.role);
+  const { scoped, snapshot } = getScopedAnalytics(getBusinessDataset(bizId)!, req.currentUser!.role);
   return res.json({
     product: savedProd,
     dataset: scoped,
-    snapshot: buildAnalyticsSnapshot(scoped),
+    snapshot,
   });
 });
 
@@ -1149,11 +1014,11 @@ app.delete('/api/inventory/:id', requireAuth, requireRole(['owner']), async (req
 
   const [removed] = ds.products.splice(idx, 1);
   addAuditRecord(bizId, req.currentUser!, 'INVENTORY_DELETED', removed.name, `Removed product ${removed.id} from inventory.`);
-  await saveDb();
+  await saveDb(bizId);
 
   return res.json({
     dataset: ds,
-    snapshot: buildAnalyticsSnapshot(ds),
+    snapshot: getScopedAnalytics(ds, 'owner').snapshot,
   });
 });
 
@@ -1161,59 +1026,22 @@ app.delete('/api/inventory/:id', requireAuth, requireRole(['owner']), async (req
 
 app.post('/api/marketing/campaigns', requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
   const bizId = req.currentUser!.businessId;
-  const {
-    name,
-    channel,
-    startDate,
-    endDate,
-    budget,
-    expenditure,
-    leadsGenerated,
-    newCustomers,
-    ordersGenerated,
-    attributedRevenue,
-    notes,
-  } = req.body || {};
-
-  if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: 'Campaign name is required.' });
-  }
-  if (!channel || typeof channel !== 'string' || !channel.trim()) {
-    return res.status(400).json({ error: 'Marketing channel is required.' });
-  }
-  const numBudget = Number(budget ?? 0);
-  const numExp = Number(expenditure ?? 0);
-  if (!Number.isFinite(numBudget) || numBudget < 0 || !Number.isFinite(numExp) || numExp < 0) {
-    return res.status(400).json({ error: 'Budget and expenditure must be valid non-negative numbers.' });
+  const validated = validateCampaignPayload((req.body || {}) as Record<string, unknown>);
+  if (validated.error || !validated.campaign) {
+    return res.status(400).json({ error: validated.error || 'Invalid campaign payload.' });
   }
 
-  const toNullableNum = (v: unknown) =>
-    v === '' || v === null || v === undefined ? null : Number.isFinite(Number(v)) ? Number(v) : null;
-
-  const created = addMarketingCampaign(bizId, {
-    name: name.trim(),
-    channel: channel.trim(),
-    startDate: typeof startDate === 'string' && startDate ? startDate : new Date().toISOString().slice(0, 10),
-    endDate: typeof endDate === 'string' && endDate ? endDate : new Date().toISOString().slice(0, 10),
-    budget: numBudget,
-    expenditure: numExp,
-    leadsGenerated: toNullableNum(leadsGenerated),
-    newCustomers: toNullableNum(newCustomers),
-    ordersGenerated: toNullableNum(ordersGenerated),
-    attributedRevenue: toNullableNum(attributedRevenue),
-    notes: typeof notes === 'string' ? notes.trim() : undefined,
-  });
-
+  const created = addMarketingCampaign(bizId, validated.campaign);
   if (!created) return res.status(404).json({ error: 'Business not found.' });
 
   addAuditRecord(bizId, req.currentUser!, 'CAMPAIGN_ADDED', created.name, `Channel=${created.channel}, Spend=${created.expenditure}`);
-  await saveDb();
+  await saveDb(bizId);
 
   const ds = getBusinessDataset(bizId)!;
   return res.status(201).json({
     campaign: created,
     dataset: ds,
-    snapshot: buildAnalyticsSnapshot(ds),
+    snapshot: getScopedAnalytics(ds, 'owner').snapshot,
   });
 });
 
@@ -1221,51 +1049,43 @@ app.post('/api/marketing/campaigns', requireAuth, requireRole(['owner']), async 
 
 app.put('/api/gst/config', requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
   const bizId = req.currentUser!.businessId;
-  const { registrationStatus, defaultRate, supplyType, gstinNote, taxablePurchaseOverride } = req.body || {};
+  const validated = validateGstConfigPatch((req.body || {}) as Record<string, unknown>, bizId);
+  if (validated.error || !validated.config) {
+    return res.status(400).json({ error: validated.error || 'Invalid GST configuration.' });
+  }
 
-  const updated = updateGstConfig(bizId, {
-    registrationStatus:
-      registrationStatus === 'composition' || registrationStatus === 'unregistered' ? registrationStatus : 'regular',
-    defaultRate: Number.isFinite(Number(defaultRate)) ? Number(defaultRate) : 18,
-    supplyType: supplyType === 'inter_state' ? 'inter_state' : 'intra_state',
-    gstinNote: typeof gstinNote === 'string' ? gstinNote.trim() : undefined,
-    taxablePurchaseOverride:
-      taxablePurchaseOverride === '' || taxablePurchaseOverride === null || taxablePurchaseOverride === undefined
-        ? null
-        : Number(taxablePurchaseOverride),
-  });
-
+  const updated = updateGstConfig(bizId, validated.config);
   if (!updated) return res.status(404).json({ error: 'Business not found.' });
 
   addAuditRecord(bizId, req.currentUser!, 'GST_CONFIG_UPDATED', updated.registrationStatus, `Rate=${updated.defaultRate}%, Supply=${updated.supplyType}`);
-  await saveDb();
+  await saveDb(bizId);
 
   const ds = getBusinessDataset(bizId)!;
-  return res.json({ dataset: ds, snapshot: buildAnalyticsSnapshot(ds) });
+  return res.json({ dataset: ds, snapshot: getScopedAnalytics(ds, 'owner').snapshot });
 });
 
 // ---------------- ACTION TRACKER ----------------
 
 app.post('/api/actions', requireAuth, requireRole(['owner']), async (req: AuthenticatedRequest, res) => {
   const bizId = req.currentUser!.businessId;
-  const body = req.body || {};
-  if (!body.insightKey || !body.title) {
-    return res.status(400).json({ error: 'insightKey and title are required.' });
+  const body = (req.body || {}) as Record<string, unknown>;
+  const result = upsertActionItem(bizId, body);
+  if (result.error) {
+    const status = result.error === 'Business not found.' ? 404 : 400;
+    return res.status(status).json({ error: result.error });
   }
+  if (!result.action) return res.status(404).json({ error: 'Business not found.' });
 
-  const item = upsertActionItem(bizId, body);
-  if (!item) return res.status(404).json({ error: 'Business not found.' });
-
-  addAuditRecord(bizId, req.currentUser!, 'ACTION_UPDATED', item.title, `Status=${item.status}`);
-  await saveDb();
+  addAuditRecord(bizId, req.currentUser!, 'ACTION_UPDATED', result.action.title, `Status=${result.action.status}`);
+  await saveDb(bizId);
 
   const ds = getBusinessDataset(bizId)!;
-  return res.json({ action: item, dataset: ds });
+  return res.json({ action: result.action, dataset: ds });
 });
 
 // ---------------- AI BUSINESS ASSISTANT ----------------
 
-app.post('/api/assistant/ask', requireAuth, requireRole(['owner', 'manager', 'employee']), async (req: AuthenticatedRequest, res) => {
+app.post('/api/assistant/ask', apiRateLimiter, requireAuth, requireRole(['owner', 'manager', 'employee']), async (req: AuthenticatedRequest, res) => {
   const { question } = req.body || {};
   if (!question || typeof question !== 'string' || !question.trim()) {
     return res.status(400).json({ error: 'Please enter a business question.' });
@@ -1275,30 +1095,49 @@ app.post('/api/assistant/ask', requireAuth, requireRole(['owner', 'manager', 'em
   const ds = getBusinessDataset(req.currentUser!.businessId);
   if (!ds) return res.status(404).json({ error: 'Business not found.' });
 
-  const scoped = redactDatasetForRole(ds, role);
-  const snapshot = buildAnalyticsSnapshot(scoped);
-  const reply = await askBusinessAssistant(question.trim(), role, scoped, snapshot);
+  const { scoped, snapshot } = getScopedAnalytics(ds, role);
+  const reply = await askBusinessAssistant(question.trim().slice(0, 1000), role, scoped, snapshot);
 
   return res.json(reply);
 });
 
+// Explicit JSON 404 for unknown /api routes so errors stay structured
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
 // ---------------- VITE DEV MIDDLEWARE / PRODUCTION STATIC ----------------
 
-async function startServer() {
+export async function startServer(port = PORT) {
   const distDir = path.resolve(process.cwd(), 'dist');
   const indexHtml = path.join(distDir, 'index.html');
   const serveStaticDist = () => {
-    app.use(express.static(distDir));
+    const assetsDir = path.join(distDir, 'assets');
+    if (fs.existsSync(assetsDir)) {
+      app.use('/assets', express.static(assetsDir, { maxAge: '1y', immutable: true }));
+    }
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
-      if (fs.existsSync(indexHtml)) res.sendFile(indexHtml);
-      else res.status(404).send('Build output not found.');
+      if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(indexHtml);
+      } else {
+        res.status(404).send('Build output not found.');
+      }
     });
   };
 
   const isDevMode =
     process.env.NODE_ENV !== 'production' &&
-    (process.env.DISABLE_HMR === 'true' ||
-      process.env.npm_lifecycle_event === 'dev' ||
+    (process.env.npm_lifecycle_event === 'dev' ||
       process.env.NODE_ENV === 'development' ||
       !fs.existsSync(indexHtml));
 
@@ -1317,9 +1156,23 @@ async function startServer() {
     serveStaticDist();
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PIZPREDICT AI server running on http://0.0.0.0:${PORT}`);
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`PIZPREDICT AI server running on http://0.0.0.0:${port}`);
   });
+
+  const handleShutdown = () => {
+    flushDbSync();
+    server.close(() => process.exit(0));
+  };
+  process.once('SIGINT', handleShutdown);
+  process.once('SIGTERM', handleShutdown);
+  return server;
 }
 
-startServer();
+const isEntryPoint =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isEntryPoint) {
+  startServer();
+}

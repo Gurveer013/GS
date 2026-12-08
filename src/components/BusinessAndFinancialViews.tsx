@@ -32,9 +32,11 @@ export const BusinessIntelligenceView: React.FC<{
             Overall performance score, strengths, and formula checks.
           </p>
         </div>
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+        <div role="tablist" aria-label="Business Intelligence Views" className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === 'health'}
             onClick={() => setTab('health')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
               tab === 'health'
@@ -46,6 +48,8 @@ export const BusinessIntelligenceView: React.FC<{
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === 'trust'}
             onClick={() => setTab('trust')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
               tab === 'trust'
@@ -177,6 +181,7 @@ export const BusinessIntelligenceView: React.FC<{
             <h2 className="text-base font-semibold">Upload History & Original vs Cleaned Records</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
+                <caption className="sr-only">Upload history comparing raw and cleaned records</caption>
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
                   <tr>
                     <th className="px-3 py-2 font-medium">Source File</th>
@@ -214,6 +219,7 @@ export const BusinessIntelligenceView: React.FC<{
             <h2 className="text-base font-semibold">Auditable Formula Calculations</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
+                <caption className="sr-only">Auditable financial formula definitions and computed outputs</caption>
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
                   <tr>
                     <th className="px-3 py-2 font-medium">Metric</th>
@@ -299,6 +305,7 @@ export const SalesIntelligenceView: React.FC<{
 
         <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Three-month revenue forecast with lowest, average, and highest intervals</caption>
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Forecast Period</th>
@@ -326,7 +333,11 @@ export const SalesIntelligenceView: React.FC<{
           </table>
         </div>
 
-        <div className="h-72 w-full">
+        <div
+          role="img"
+          aria-label="Chart of historical revenue alongside lowest, average, and highest revenue predictions"
+          className="h-72 w-full"
+        >
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={revForecast.chartSeries} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
@@ -390,7 +401,11 @@ export const FinancialIntelligenceView: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <h2 className="text-base font-semibold">Expense Category Breakdown</h2>
-          <div className="h-64 w-full">
+          <div
+            role="img"
+            aria-label="Horizontal bar chart comparing operating expenses by category"
+            className="h-64 w-full"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={snapshot.expenseBreakdown.slice(0, 7)} layout="vertical" margin={{ left: 20, right: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
@@ -427,6 +442,7 @@ export const FinancialIntelligenceView: React.FC<{
         <h2 className="text-base font-semibold">Verified Financial Calculation Formulas</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Verified financial calculation formulas and results</caption>
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
                 <th className="px-3 py-2 font-medium">Metric</th>

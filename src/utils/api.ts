@@ -1,28 +1,12 @@
-const TOKEN_STORAGE_KEY = 'pizpredict_session_token';
+import { handleLocalFallbackApi } from './localFallbackApi';
 
-function readStoredToken(): string | null {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null;
-  } catch {
-    return null;
-  }
-}
-
-let authToken: string | null = readStoredToken();
+// Keep live session bearer tokens in memory only; cross-reload persistence uses HttpOnly cookies
+let authToken: string | null = null;
+let backendConfirmed = false;
+let staticPreviewFallback = false;
 
 export function setAuthToken(token: string | null) {
   authToken = token;
-  try {
-    if (typeof window !== 'undefined') {
-      if (token) {
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-      } else {
-        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-      }
-    }
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
 }
 
 export function getAuthToken(): string | null {
@@ -33,6 +17,10 @@ export async function apiRequest<T = unknown>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
+  if (staticPreviewFallback) {
+    return handleLocalFallbackApi<T>(url, options);
+  }
+
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -42,13 +30,44 @@ export async function apiRequest<T = unknown>(
     headers.set('Authorization', `Bearer ${authToken}`);
   }
 
-  const res = await fetch(url, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    // Only use static preview fallback if backend was never confirmed reachable and fallback is enabled
+    if (!backendConfirmed && import.meta.env.VITE_DISABLE_LOCAL_FALLBACK !== 'true') {
+      staticPreviewFallback = true;
+      return handleLocalFallbackApi<T>(url, options);
+    }
+    throw new Error('Network connection to the PIZPREDICT AI server failed. Please try again.');
+  }
 
-  const data = await res.json().catch(() => ({}));
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const isJson = contentType.includes('application/json');
+
+  // If static hosting (no Node backend) returns HTML shell or 404/405 non-JSON before backend is confirmed
+  if (!isJson && !backendConfirmed && (res.ok || res.status === 404 || res.status === 405)) {
+    if (import.meta.env.VITE_DISABLE_LOCAL_FALLBACK !== 'true') {
+      staticPreviewFallback = true;
+      return handleLocalFallbackApi<T>(url, options);
+    }
+  }
+
+  if (!isJson) {
+    throw new Error(`Server returned an unexpected response (${res.status}). Please retry.`);
+  }
+
+  const data = await res.json().catch(() => null);
+  if (data === null) {
+    throw new Error(`Unable to parse server response (${res.status}).`);
+  }
+
+  backendConfirmed = true;
+
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`) as Error & {
       status?: number;

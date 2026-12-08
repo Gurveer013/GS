@@ -95,7 +95,11 @@ export const GstTaxView: React.FC<GstTaxViewProps> = ({ dataset, snapshot, onDat
         >
           <h2 className="text-base font-semibold">Tax Profile & Input Parameters</h2>
           {msg && (
-            <div className="rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-2.5 text-xs text-blue-800 dark:text-blue-200">
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-2.5 text-xs text-blue-800 dark:text-blue-200"
+            >
               {msg}
             </div>
           )}
@@ -116,7 +120,7 @@ export const GstTaxView: React.FC<GstTaxViewProps> = ({ dataset, snapshot, onDat
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="gst-rate" className="block text-xs font-medium mb-1">
                 Default GST Slab (%)
@@ -193,6 +197,7 @@ export const GstTaxView: React.FC<GstTaxViewProps> = ({ dataset, snapshot, onDat
           <h2 className="text-base font-semibold">GST Summary by Reporting Period (Estimated)</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Estimated GST summary broken down by reporting period</caption>
               <thead className="bg-slate-50 dark:bg-slate-800/60">
                 <tr>
                   <th className="px-3 py-2 font-medium">Period</th>

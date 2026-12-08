@@ -64,6 +64,13 @@ const MONTH_MAP: Record<string, number> = {
   dec: 12, december: 12,
 };
 
+export function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+
 export function normalizeDateString(raw: unknown): string | null {
   if (raw === null || raw === undefined) return null;
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
@@ -73,20 +80,24 @@ export function normalizeDateString(raw: unknown): string | null {
   if (!s) return null;
 
   // YYYY-MM-DD or YYYY/MM/DD
-  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$/);
   if (isoMatch) {
-    const [, y, m, d] = isoMatch;
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]);
+    const d = Number(isoMatch[3]);
+    if (!isValidCalendarDate(y, m, d)) return null;
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   }
 
   // YYYY-MM or YYYY/MM
   const ymMatch = s.match(/^(\d{4})[-/](\d{1,2})$/);
   if (ymMatch) {
-    const [, y, m] = ymMatch;
-    const monthNum = Number(m);
-    if (monthNum >= 1 && monthNum <= 12) {
-      return `${y}-${m.padStart(2, '0')}-01`;
+    const y = Number(ymMatch[1]);
+    const m = Number(ymMatch[2]);
+    if (isValidCalendarDate(y, m, 1)) {
+      return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`;
     }
+    return null;
   }
 
   // DD/MM/YYYY or MM/DD/YYYY or DD-MM-YYYY
@@ -94,7 +105,7 @@ export function normalizeDateString(raw: unknown): string | null {
   if (slashMatch) {
     const p1 = Number(slashMatch[1]);
     const p2 = Number(slashMatch[2]);
-    const y = slashMatch[3];
+    const y = Number(slashMatch[3]);
     // Disambiguate DD/MM vs MM/DD: if p1 > 12, definitely DD/MM; if p2 > 12, MM/DD; default DD/MM
     let day = p1;
     let month = p2;
@@ -102,9 +113,10 @@ export function normalizeDateString(raw: unknown): string | null {
       month = p1;
       day = p2;
     }
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (isValidCalendarDate(y, month, day)) {
+      return `${String(y).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
+    return null;
   }
 
   // DD-MMM-YYYY e.g., 15-Oct-2026
@@ -112,15 +124,19 @@ export function normalizeDateString(raw: unknown): string | null {
   if (mmmMatch) {
     const day = Number(mmmMatch[1]);
     const month = MONTH_MAP[mmmMatch[2].toLowerCase()];
-    const year = mmmMatch[3];
-    if (month && day >= 1 && day <= 31) {
-      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const year = Number(mmmMatch[3]);
+    if (month && isValidCalendarDate(year, month, day)) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
+    return null;
   }
 
   const parsed = new Date(s);
   if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toISOString().slice(0, 10);
+    const y = parsed.getUTCFullYear();
+    if (y >= 1900 && y <= 2100) {
+      return parsed.toISOString().slice(0, 10);
+    }
   }
   return null;
 }

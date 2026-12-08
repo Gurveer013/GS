@@ -112,7 +112,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           key={group.group}
           className={groupIdx > 0 ? 'pt-2.5 border-t border-slate-100 dark:border-slate-800/80' : ''}
         >
-          <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {group.label}
           </div>
           <div className="space-y-0.5">
@@ -123,6 +123,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     onSelectSection(item.id);
                     setMobileNavOpen(false);
@@ -146,6 +147,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 h-screen">
         <div className="px-4 py-4 border-b border-slate-200 dark:border-slate-800">
@@ -216,6 +223,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
             <button
               type="button"
               aria-label="Open navigation menu"
+              aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen(true)}
               className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
@@ -263,7 +271,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1400px] w-full mx-auto space-y-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 max-w-[1400px] w-full mx-auto space-y-6">
           {children}
         </main>
       </div>

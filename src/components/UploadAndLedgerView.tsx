@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { UploadCloud, Plus, Trash2, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { AnalyticsSnapshot, BusinessDataset, CurrencyCode, NavSectionId } from '../shared/types';
@@ -90,6 +90,11 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
   useEffect(() => {
     setReplaceExisting(dataset.business.isDemo);
   }, [dataset.business.isDemo]);
+
+  const recentTransactions = useMemo(
+    () => [...dataset.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30),
+    [dataset.transactions]
+  );
 
   const entryMonth = `${selectedYear}-${selectedMonth}`;
   const selectedMonthLabel =
@@ -216,11 +221,12 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
     try {
       const arrayBuffer = await file.arrayBuffer();
       const bytes = new Uint8Array(arrayBuffer);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
+      const chunks: string[] = [];
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+        chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
       }
-      const contentBase64 = btoa(binary);
+      const contentBase64 = btoa(chunks.join(''));
 
       const res = await apiRequest<{ preview: ParsedUploadPreview }>('/api/upload/parse', {
         method: 'POST',
@@ -408,6 +414,8 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
           <>
             {ledgerMsg && (
               <div
+                role={ledgerMsg.type === 'err' ? 'alert' : 'status'}
+                aria-live="polite"
                 className={`rounded-lg border p-3 text-xs flex items-center gap-2 ${
                   ledgerMsg.type === 'ok'
                     ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
@@ -421,7 +429,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
 
             <form onSubmit={handleSubmitQuickLedger} className="space-y-5">
               <div className="space-y-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   1. Month, Year & Monthly Total
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -495,7 +503,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
           </div>
 
           <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               2. Products Sold (Quantity Auto-Calculated)
             </div>
 
@@ -507,6 +515,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
 
           <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Monthly product revenue and unit price entry rows</caption>
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300">
                 <tr>
                   <th className="px-3 py-2.5 font-medium">Product Name</th>
@@ -533,7 +542,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
                           className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
                         />
                       </td>
-                      <td className="p-2 w-40">
+                      <td className="p-2 min-w-[140px]">
                         <input
                           type="number"
                           min="0"
@@ -545,7 +554,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
                           className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono"
                         />
                       </td>
-                      <td className="p-2 w-36">
+                      <td className="p-2 min-w-[125px]">
                         <input
                           type="number"
                           min="0"
@@ -557,7 +566,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
                           className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono"
                         />
                       </td>
-                      <td className="p-2 w-36">
+                      <td className="p-2 min-w-[125px]">
                         <input
                           type="number"
                           min="0"
@@ -638,7 +647,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
 
           {/* Optional Expense Row */}
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               3. Monthly Expense (Optional)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -686,25 +695,33 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-950 text-xs">
+            <div
+              role="tablist"
+              aria-label="Entry Save Mode"
+              className="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-950 text-xs max-w-full"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={entryMode === 'replace'}
                 onClick={() => setEntryMode('replace')}
                 className={`px-3 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap ${
                   entryMode === 'replace'
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 Use Only My Input (Replace Data)
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={entryMode === 'append'}
                 onClick={() => setEntryMode('append')}
                 className={`px-3 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap ${
                   entryMode === 'append'
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 Add to Existing Data
@@ -728,6 +745,8 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
 
             {uploadMsg && (
               <div
+                role={uploadMsg.type === 'err' ? 'alert' : 'status'}
+                aria-live="polite"
                 className={`rounded-lg border p-3 text-xs ${
                   uploadMsg.type === 'ok'
                     ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
@@ -738,7 +757,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
               </div>
             )}
 
-            <label className="block border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-6 text-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+            <label className="block border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-6 text-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 focus-within:ring-2 focus-within:ring-blue-600 transition-colors">
               <UploadCloud className="w-7 h-7 mx-auto text-blue-600 dark:text-blue-400 mb-2" />
               <div className="text-sm font-medium">
                 {uploadBusy ? 'Reading file...' : 'Choose a CSV, Excel, or PDF file'}
@@ -748,8 +767,9 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
               </div>
               <input
                 type="file"
-                accept=".csv,.xlsx,.xls,.pdf"
-                className="hidden"
+                accept=".csv,.xlsx,.pdf"
+                aria-label="Choose a CSV, Excel, or PDF file"
+                className="sr-only"
                 onChange={(e) => handleFileSelect(e.target.files?.[0])}
               />
             </label>
@@ -803,10 +823,14 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
                       ] as Array<[keyof ColumnMapping, string]>
                     ).map(([fieldKey, label]) => (
                       <div key={fieldKey}>
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        <label
+                          htmlFor={`map-${String(fieldKey)}`}
+                          className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                        >
                           {label}
                         </label>
                         <select
+                          id={`map-${String(fieldKey)}`}
                           value={mappings[fieldKey] || ''}
                           onChange={(e) =>
                             setMappings((prev) => ({
@@ -1001,7 +1025,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
         <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Step 3 · Saved History
               </div>
               <h2 className="text-base font-semibold mt-0.5">Saved Monthly Entries</h2>
@@ -1014,6 +1038,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
 
           <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Saved monthly transaction records</caption>
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300">
                 <tr>
                   <th className="px-3 py-2 font-medium">Month</th>
@@ -1026,10 +1051,7 @@ export const UploadAndLedgerView: React.FC<UploadAndLedgerViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {[...dataset.transactions]
-                  .sort((a, b) => b.date.localeCompare(a.date))
-                  .slice(0, 30)
-                  .map((tx) => {
+                {recentTransactions.map((tx) => {
                     const [yr, mo] = tx.date.slice(0, 7).split('-');
                     const moLabel = MONTH_OPTIONS.find((m) => m.value === mo)?.label || mo;
                     return (

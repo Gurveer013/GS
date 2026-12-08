@@ -109,7 +109,7 @@ export const AiAssistantView: React.FC<{ role: Role }> = ({ role }) => {
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="flex gap-2 pt-2">
+        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2 pt-2">
           <label htmlFor="ai-question-input" className="sr-only">
             Ask a business question
           </label>
@@ -124,7 +124,7 @@ export const AiAssistantView: React.FC<{ role: Role }> = ({ role }) => {
           <button
             type="submit"
             disabled={busy || !question.trim()}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{busy ? 'Analyzing...' : 'Ask'}</span>
@@ -132,7 +132,11 @@ export const AiAssistantView: React.FC<{ role: Role }> = ({ role }) => {
         </form>
 
         {error && (
-          <div className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300"
+          >
             {error}
           </div>
         )}
@@ -179,7 +183,11 @@ export const AiAssistantView: React.FC<{ role: Role }> = ({ role }) => {
                 <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
                   {turn.reply.chartTitle}
                 </div>
-                <div className="h-52 w-full">
+                <div
+                  role="img"
+                  aria-label={turn.reply.chartTitle || 'Assistant analytics bar chart'}
+                  className="h-52 w-full"
+                >
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={turn.reply.chartData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />

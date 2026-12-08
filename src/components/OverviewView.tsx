@@ -209,13 +209,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {isOwner ? 'Sales, Expenses & Profit' : 'Monthly Sales Trend'}
-            </h2>
+            </h3>
             <DataLabel label="Calculated Result" />
           </div>
 
-          <div className="h-72 w-full">
+          <div
+            role="img"
+            aria-label={
+              isOwner
+                ? 'Area chart showing monthly revenue, expenses, and net profit trends'
+                : 'Area chart showing monthly sales revenue trend'
+            }
+            className="h-72 w-full"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={snapshot.monthlySeries} margin={{ top: 8, right: 18, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
@@ -279,7 +287,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="lg:col-span-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Top Products by Revenue</h2>
+              <h3 className="text-base font-semibold">Top Products by Revenue</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('products')}
@@ -342,7 +350,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Where Money Leaks</h2>
+              <h3 className="text-sm font-semibold">Where Money Leaks</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('financial')}
@@ -366,7 +374,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Risks to Watch</h2>
+              <h3 className="text-sm font-semibold">Risks to Watch</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('risks')}
@@ -393,7 +401,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Ways to Grow</h2>
+              <h3 className="text-sm font-semibold">Ways to Grow</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('growth')}

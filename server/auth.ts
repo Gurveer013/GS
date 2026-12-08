@@ -1,35 +1,30 @@
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 import type { Request, Response, NextFunction } from 'express';
 import type { Role, UserAccount } from '../src/shared/types.ts';
 import { getDbState, type StoredUser } from './store.ts';
 
-function loadOrCreateSessionSecret(): string {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
-    return process.env.SESSION_SECRET;
-  }
-  const dataDir = path.resolve(process.cwd(), 'data');
-  const secretFile = path.join(dataDir, '.session-secret');
-  try {
-    if (fs.existsSync(secretFile)) {
-      const existing = fs.readFileSync(secretFile, 'utf8').trim();
-      if (existing.length >= 32) return existing;
-    }
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
-    }
-    const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(secretFile, generated, 'utf8');
-    return generated;
-  } catch {
-    return crypto.randomBytes(32).toString('hex');
-  }
+const envSecret = process.env.SESSION_SECRET?.trim() || '';
+const SESSION_SECRET =
+  envSecret.length >= 16
+    ? envSecret
+    : crypto.randomBytes(32).toString('hex');
+
+if (process.env.NODE_ENV === 'production' && envSecret.length < 16) {
+  console.warn(
+    '[security] SESSION_SECRET environment variable is not set (>=16 chars). Using an ephemeral in-memory signing key; active sessions will reset across restarts.'
+  );
 }
 
-const SESSION_SECRET = loadOrCreateSessionSecret();
-
 export const SESSION_COOKIE_NAME = 'pizpredict_session';
+
+export function timingSafeHexMatch(hexA: string, hexB: string): boolean {
+  if (!hexA || !hexB || hexA.length !== hexB.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(hexA, 'hex'), Buffer.from(hexB, 'hex'));
+  } catch {
+    return false;
+  }
+}
 
 export interface SessionPayload {
   userId: string;
@@ -146,7 +141,15 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionPayload;
-    if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      !payload.exp ||
+      payload.exp < Math.floor(Date.now() / 1000) ||
+      typeof payload.userId !== 'string' ||
+      !payload.userId ||
+      typeof payload.businessId !== 'string' ||
+      !payload.businessId ||
+      (payload.role !== 'owner' && payload.role !== 'manager' && payload.role !== 'employee')
+    ) {
       return null;
     }
     return payload;

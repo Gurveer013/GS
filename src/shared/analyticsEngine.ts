@@ -1322,6 +1322,30 @@ export function buildAnalyticsSnapshot(
     });
   }
 
+  // 13. Minimal-Input Guidance: Sales recorded without Operating Expenses
+  if (totalRevenue > 0 && expenseTx.length === 0) {
+    insights.push({
+      key: 'risk-missing-expenses',
+      category: 'risk',
+      title: 'Sales recorded without expenses — Net Profit reflects gross inflow only',
+      problem: 'No operating expenses (rent, stock purchases, payroll, utilities) have been logged for the entered period.',
+      evidence: `Total Revenue is ${formatCurrency(totalRevenue, dataset.business.currency)} with ${formatCurrency(0, dataset.business.currency)} recorded expenses across ${monthlySeries.length} month${monthlySeries.length === 1 ? '' : 's'}.`,
+      possibleCause: 'Only sales entries were submitted so far.',
+      isHypothesis: false,
+      financialImpact: 'Net margin reads 100% until rent, supplier costs, and overheads are included.',
+      estimatedImpactValue: Math.round(totalRevenue * 0.25),
+      recommendedAction: 'Add your monthly expense total in Upload Data → Monthly Entry to uncover true profit margin and expense ratio.',
+      priority: 'High',
+      priorityScore: 84,
+      priorityBreakdown: { urgency: 22, financialImpact: 20, evidenceQuality: 22, implementationEase: 20 },
+      difficulty: 'Low',
+      estimatedImprovement: 'Accurate net margin & profit-leakage diagnostics (actual tracking)',
+      timeframe: '2 minutes',
+      successMeasurement: 'Expense records added for active reporting months.',
+      dataLabel: 'Calculated Result',
+    });
+  }
+
   insights.sort((a, b) => b.priorityScore - a.priorityScore);
 
   // Formula transparency log (Part 8 & Part 17)

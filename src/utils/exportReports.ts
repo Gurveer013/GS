@@ -6,6 +6,7 @@ import {
   BusinessDataset,
   CurrencyCode,
 } from '../shared/types';
+import { sanitizeSpreadsheetCell } from '../shared/workspaceService';
 import {
   formatCurrency,
   formatPct,
@@ -13,6 +14,8 @@ import {
   QuarterlySummaryReport,
   TimelineReport,
 } from '../shared/analyticsEngine';
+
+const cell = sanitizeSpreadsheetCell;
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -48,10 +51,10 @@ export async function exportBusinessExcelReport(
     { header: 'Classification / Note', key: 'note', width: 48 },
   ];
   exec.addRows([
-    { metric: 'Business Name', value: dataset.business.name, note: dataset.business.isDemo ? 'Sample Demo Dataset' : 'Actual Business Data' },
-    { metric: 'Report Context', value: reportContext?.title || 'Full Workspace Report', note: `Generated ${new Date().toLocaleString()}` },
+    { metric: 'Business Name', value: cell(dataset.business.name), note: dataset.business.isDemo ? 'Sample Demo Dataset' : 'Actual Business Data' },
+    { metric: 'Report Context', value: cell(reportContext?.title || 'Full Workspace Report'), note: `Generated ${new Date().toLocaleString()}` },
     { metric: 'Data Quality Score', value: `${snapshot.dataQualityScore}/100`, note: 'Calculated from completeness, duplicates & formatting' },
-    { metric: 'Business Health Score', value: `${snapshot.healthScore.overall}/100`, note: snapshot.healthScore.methodologyNote },
+    { metric: 'Business Health Score', value: `${snapshot.healthScore.overall}/100`, note: cell(snapshot.healthScore.methodologyNote) },
     { metric: 'Total Revenue', value: formatCurrency(snapshot.kpis.totalRevenue, curr), note: 'Calculated Result (Actual sales sum)' },
     { metric: 'Total Expenses', value: formatCurrency(snapshot.kpis.totalExpenses, curr), note: 'Calculated Result (Actual expense sum)' },
     { metric: 'Gross Profit', value: formatCurrency(snapshot.kpis.grossProfit, curr), note: snapshot.kpis.grossProfit !== null ? 'Revenue - COGS' : 'Insufficient COGS data' },
@@ -72,11 +75,11 @@ export async function exportBusinessExcelReport(
   ];
   if (reportContext?.timeline) {
     reportContext.timeline.periods.forEach((p) => {
-      periodsSheet.addRow({ period: p.label, revenue: p.revenue, expenses: p.expenses, profit: p.profit, orders: p.salesCount });
+      periodsSheet.addRow({ period: cell(p.label), revenue: p.revenue, expenses: p.expenses, profit: p.profit, orders: p.salesCount });
     });
   } else {
     snapshot.monthlySeries.forEach((m) => {
-      periodsSheet.addRow({ period: m.label, revenue: m.revenue, expenses: m.expenses, profit: m.netProfit, orders: m.orderCount });
+      periodsSheet.addRow({ period: cell(m.label), revenue: m.revenue, expenses: m.expenses, profit: m.netProfit, orders: m.orderCount });
     });
   }
 
@@ -96,7 +99,7 @@ export async function exportBusinessExcelReport(
   ];
   snapshot.products.forEach((p) => {
     prodSheet.addRow({
-      name: p.name,
+      name: cell(p.name),
       trendRank: p.isTied ? `${p.trendRank} (Tied)` : p.trendRank,
       sellingPrice: p.sellingPrice ?? 'N/A',
       purchaseCost: p.purchaseCost ?? 'N/A',
@@ -139,8 +142,8 @@ export async function exportBusinessExcelReport(
   ];
   snapshot.marketing.campaigns.forEach((c) => {
     mktSheet.addRow({
-      name: c.name,
-      channel: c.channel,
+      name: cell(c.name),
+      channel: cell(c.channel),
       spend: c.expenditure,
       rev: c.attributedRevenue ?? 'Missing Attribution',
       note: c.roiPct !== null ? `${c.roiPct.toFixed(1)}% ROI` : c.attributionStatus,
@@ -175,10 +178,10 @@ export async function exportBusinessExcelReport(
     actSheet.addRow({
       priority: ins.priority,
       score: ins.priorityScore,
-      title: ins.title,
-      evidence: ins.evidence,
-      action: ins.recommendedAction,
-      est: ins.estimatedImprovement,
+      title: cell(ins.title),
+      evidence: cell(ins.evidence),
+      action: cell(ins.recommendedAction),
+      est: cell(ins.estimatedImprovement),
     });
   });
 

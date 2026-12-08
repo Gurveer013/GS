@@ -12,6 +12,7 @@ import type {
   Role,
 } from '../src/shared/types.ts';
 import { createEmptyDataset, createSampleDataset } from '../src/shared/sampleDataset.ts';
+import { buildScopedActionItem, upsertProductInDataset } from '../src/shared/workspaceService.ts';
 
 export interface StoredUser {
   id: string;
@@ -24,6 +25,7 @@ export interface StoredUser {
   mustChangePassword: boolean;
   resetTokenHash?: string;
   resetTokenExpiresAt?: number;
+  resetAttempts?: number;
   createdAt: string;
   lastLoginAt?: string;
 }
@@ -63,7 +65,8 @@ let state: DatabaseState = {
 };
 
 let writeQueue: Promise<void> = Promise.resolve();
-let pendingFlush = false;
+let dirty = false;
+let activeWritePromise: Promise<void> | null = null;
 
 function ensureLoaded() {
   if (fs.existsSync(DB_FILE)) {
@@ -71,44 +74,96 @@ function ensureLoaded() {
       const raw = fs.readFileSync(DB_FILE, 'utf8');
       const parsed = JSON.parse(raw) as DatabaseState;
       state = {
-        users: parsed.users || [],
-        businesses: parsed.businesses || {},
-        audits: parsed.audits || {},
+        users: Array.isArray(parsed.users) ? parsed.users : [],
+        businesses: parsed.businesses && typeof parsed.businesses === 'object' ? parsed.businesses : {},
+        audits: parsed.audits && typeof parsed.audits === 'object' ? parsed.audits : {},
       };
       return;
-    } catch {
-      // If file is corrupted, initialize clean state
+    } catch (err) {
+      const backupFile = path.join(DATA_DIR, `pizpredict-store.corrupt.${Date.now()}.json`);
+      try {
+        fs.copyFileSync(DB_FILE, backupFile);
+        console.warn(`[store] Corrupt database file backed up to ${path.basename(backupFile)}.`, err instanceof Error ? err.message : '');
+      } catch {
+        // ignore backup error
+      }
     }
   }
   state = { users: [], businesses: {}, audits: {} };
-  scheduleBackgroundPersist();
+  void scheduleBackgroundPersist();
 }
 
 async function persistStateAsync(): Promise<void> {
   if (!fs.existsSync(DATA_DIR)) {
     await fs.promises.mkdir(DATA_DIR, { recursive: true });
   }
-  const tmpFile = `${DB_FILE}.tmp`;
-  await fs.promises.writeFile(tmpFile, JSON.stringify(state), 'utf8');
-  await fs.promises.rename(tmpFile, DB_FILE);
+  const tmpFile = `${DB_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  const serialized = JSON.stringify(state);
+  try {
+    await fs.promises.writeFile(tmpFile, serialized, 'utf8');
+    await fs.promises.rename(tmpFile, DB_FILE);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpFile)) await fs.promises.unlink(tmpFile);
+    } catch {
+      // ignore cleanup error
+    }
+    throw err;
+  }
 }
 
-function scheduleBackgroundPersist(): void {
-  if (pendingFlush) return;
-  pendingFlush = true;
-  writeQueue = writeQueue
+function scheduleBackgroundPersist(): Promise<void> {
+  dirty = true;
+  if (activeWritePromise) {
+    return activeWritePromise;
+  }
+  activeWritePromise = writeQueue
     .then(async () => {
-      pendingFlush = false;
-      await persistStateAsync();
+      while (dirty) {
+        dirty = false;
+        await persistStateAsync();
+      }
     })
-    .catch(() => {
-      pendingFlush = false;
+    .finally(() => {
+      activeWritePromise = null;
     });
+  writeQueue = activeWritePromise.catch(() => undefined);
+  return activeWritePromise;
 }
 
-export function saveDb(): Promise<void> {
-  scheduleBackgroundPersist();
-  return Promise.resolve();
+const businessVersions = new Map<string, number>();
+
+export function getBusinessVersion(businessId: string): number {
+  return businessVersions.get(businessId) ?? 1;
+}
+
+export function bumpBusinessVersion(businessId: string): number {
+  const next = getBusinessVersion(businessId) + 1;
+  businessVersions.set(businessId, next);
+  return next;
+}
+
+export function saveDb(businessId?: string): Promise<void> {
+  if (businessId) bumpBusinessVersion(businessId);
+  return scheduleBackgroundPersist();
+}
+
+export function flushDbSync(): void {
+  dirty = false;
+  const tmpFile = `${DB_FILE}.${process.pid}.flush.tmp`;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(tmpFile, JSON.stringify(state), 'utf8');
+    fs.renameSync(tmpFile, DB_FILE);
+  } catch {
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 ensureLoaded();
@@ -176,61 +231,7 @@ export function upsertProductSync(
 ): ProductRecord | null {
   const ds = state.businesses[businessId];
   if (!ds) return null;
-  const cleanName = input.name.trim();
-  if (!cleanName) return null;
-
-  const existing =
-    (input.productId ? ds.products.find((p) => p.id === input.productId) : undefined) ||
-    ds.products.find((p) => p.name.trim().toLowerCase() === cleanName.toLowerCase());
-
-  const now = new Date().toISOString();
-
-  if (existing) {
-    existing.name = cleanName;
-    if (input.sku !== undefined && input.sku.trim()) existing.sku = input.sku.trim();
-    if (input.category !== undefined && input.category.trim()) existing.category = input.category.trim();
-    if (input.sellingPrice !== undefined && input.sellingPrice !== null && Number.isFinite(input.sellingPrice)) {
-      existing.sellingPrice = input.sellingPrice;
-    }
-    if (input.purchaseCost !== undefined && input.purchaseCost !== null && Number.isFinite(input.purchaseCost)) {
-      existing.purchaseCost = input.purchaseCost;
-    }
-    if (input.stockQty !== undefined && input.stockQty !== null && Number.isFinite(input.stockQty)) {
-      existing.stockQty = input.stockQty;
-    }
-    if (input.reorderLevel !== undefined && input.reorderLevel !== null && Number.isFinite(input.reorderLevel)) {
-      existing.reorderLevel = input.reorderLevel;
-    }
-    existing.updatedAt = now;
-    return existing;
-  }
-
-  const created: ProductRecord = {
-    id: generateId('prod'),
-    businessId,
-    name: cleanName,
-    sku: input.sku?.trim() || undefined,
-    category: input.category?.trim() || 'Retail',
-    sellingPrice:
-      input.sellingPrice !== undefined && input.sellingPrice !== null && Number.isFinite(input.sellingPrice)
-        ? input.sellingPrice
-        : null,
-    purchaseCost:
-      input.purchaseCost !== undefined && input.purchaseCost !== null && Number.isFinite(input.purchaseCost)
-        ? input.purchaseCost
-        : null,
-    stockQty:
-      input.stockQty !== undefined && input.stockQty !== null && Number.isFinite(input.stockQty)
-        ? input.stockQty
-        : null,
-    reorderLevel:
-      input.reorderLevel !== undefined && input.reorderLevel !== null && Number.isFinite(input.reorderLevel)
-        ? input.reorderLevel
-        : null,
-    updatedAt: now,
-  };
-  ds.products.push(created);
-  return created;
+  return upsertProductInDataset(ds, input, generateId);
 }
 
 export function addAuditRecord(
@@ -288,43 +289,13 @@ export function updateGstConfig(businessId: string, patch: Partial<GstConfig>): 
 
 export function upsertActionItem(
   businessId: string,
-  item: Partial<ActionItem> & { insightKey: string; title: string }
-): ActionItem | null {
+  item: Record<string, unknown>
+): { action: ActionItem | null; error?: string } {
   const ds = state.businesses[businessId];
-  if (!ds) return null;
-  const now = new Date().toISOString();
-  const existing = ds.actions.find(
-    (a) => (item.id && a.id === item.id) || a.insightKey === item.insightKey
-  );
-  if (existing) {
-    if (item.status) existing.status = item.status;
-    if (item.notes !== undefined) existing.notes = item.notes;
-    if (item.actualOutcome !== undefined) existing.actualOutcome = item.actualOutcome;
-    existing.updatedAt = now;
-    return existing;
+  if (!ds) return { action: null, error: 'Business not found.' };
+  const result = buildScopedActionItem(ds.actions, item, businessId, generateId);
+  if (result.error || !result.item) {
+    return { action: null, error: result.error };
   }
-  const created: ActionItem = {
-    id: generateId('act'),
-    businessId,
-    insightKey: item.insightKey,
-    title: item.title,
-    problem: item.problem || '',
-    evidence: item.evidence || '',
-    possibleCause: item.possibleCause || '',
-    financialImpact: item.financialImpact || '',
-    solution: item.solution || '',
-    priorityScore: item.priorityScore ?? 70,
-    priority: item.priority || 'Medium',
-    difficulty: item.difficulty || 'Medium',
-    estimatedImprovement: item.estimatedImprovement || '',
-    timeframe: item.timeframe || '14–30 days',
-    successMeasurement: item.successMeasurement || '',
-    status: item.status || 'pending',
-    notes: item.notes || '',
-    actualOutcome: item.actualOutcome,
-    createdAt: now,
-    updatedAt: now,
-  };
-  ds.actions.unshift(created);
-  return created;
+  return { action: result.item };
 }

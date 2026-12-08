@@ -2,66 +2,69 @@
 
 AI-Powered Business Intelligence, Financial Analytics, and Predictive Decision Platform for Small Retail Businesses.
 
-## Hackathon Vertical & Participation
-- **Chosen Vertical:** Industries
-- **Participation Type:** Individual Participant
+> **Core Objective:** *Minimum Data Input → Maximum Business Intelligence → Better Business Decisions.*
 
-## Problem Identified
-Small retail shop owners and local retail managers frequently track sales, expenses, stock quantities, and marketing campaigns across fragmented spreadsheets, bills, and paper ledgers. Because they lack affordable, unified analytical tools, they struggle to detect silent profit leakage, identify slow-moving inventory capital, estimate GST obligations, or forecast future revenue with clear uncertainty bounds.
+## Overview & Problem Statement
+Small retail shop owners and managers often record sales, expenses, stock quantities, and marketing spend across disconnected notebooks, POS sheets, and PDFs. Without affordable unified analytics, profit leakage, slow-moving stock tie-up, GST liabilities, and cash-flow shifts stay hidden until losses occur.
 
-## Target Audience
-- Small retail shop owners and independent store operators
-- Retail store managers overseeing sales, stock replenishment, and campaigns
-- Store employees requiring read-only stock visibility without exposure to sensitive financial or tax records
+**PIZPREDICT AI** converts minimal monthly sales entries or CSV/Excel/PDF uploads into a deterministic financial calculation engine powering all **17 workspace sections**, dynamic inventory synchronization, GST estimation, interactive multi-horizon forecasts, What-If scenario modeling, and an RBAC-scoped AI Business Assistant.
 
-## Proposed Solution
-**PIZPREDICT AI** follows the philosophy **Minimum Data Input → Maximum Business Intelligence → Better Business Decisions**. From a single CSV/Excel/PDF upload or multi-product Quick Business Ledger entry, a unified deterministic calculation engine powers 12 connected intelligence modules, GST & Taxation estimates, dynamic inventory synchronization, interactive reports, a What-If simulator, and an RBAC-scoped AI Business Assistant.
-
-## Approach & Decision-Making Logic
-1. **Deterministic Arithmetic First:** Every KPI (Net Profit, Gross Margin, Expense Ratio, MoM/QoQ Growth, Inventory Turnover, CAC, CLV, Break-Even) is computed deterministically with strict zero-division and missing-input guards. Missing data (such as absent product costs or unattributed campaign revenue) is flagged transparently rather than fabricated.
-2. **Product Trend Revenue-Rank Classification:** Within any selected period, products are ranked deterministically by revenue (`Very High`, `High`, `Moderate`, `Low`, `Very Low`) with explicit handling for 1, 2, 3, and 4+ products as well as tied revenue values.
-3. **Statistical Forecasting & Prediction Intervals:** Using historical monthly aggregates (minimum 3 months required), an Ordinary Least Squares linear trend (with multiplicative seasonal adjustment at 12+ months) and residual standard error compute **Lowest**, **Average**, and **Highest** predictions across Next Month, Next 3 Months, and Next 6 Months.
-4. **Cross-Module Insight-to-Action Engine:** Correlates revenue spikes against expense growth, SKU margins against revenue share, and stock levels against sales velocity, generating scored recommendations (`Priority Score = Urgency + Financial Impact + Evidence Quality + Ease`) tracked from Pending to Completed.
-5. **Server-Side RBAC & Data Isolation:** Passwords use `scrypt` per-user salted hashing; HMAC-signed sessions enforce strict backend isolation across **Owner** (full access), **Manager** (Sales, Inventory edit, Customer, Marketing), and **Employee** (Inventory read-only) roles.
+## Key Capabilities
+- **17 Integrated Workspace Sections:** Overview, Upload Data, Business Intelligence (with Data Trust Centre), Sales Intelligence, GST & Taxation, Financial Intelligence, Product Intelligence, Inventory Intelligence, Customer Intelligence, Marketing Intelligence, Risk Monitoring, Growth Opportunities, What-If Simulator, AI Business Assistant, Business Reports (Full Timeline, Monthly Focus, Quarterly Summary), Action Tracker, and Settings.
+- **Role-Based Access Control (RBAC):** Server-verified HMAC sessions isolate **Owner** (full access), **Manager** (Overview, Sales, Product, Inventory edits, Customer, Marketing, AI Assistant), and **Employee** (read-only live stock & floor assistant).
+- **Minimal Input → Maximum Output:** Multi-product Monthly Sales Entry (`Quantity = Revenue ÷ Price per Product`) and smart CSV / `.xlsx` / `.pdf` column auto-detection synchronize seamlessly across Product Intelligence, Inventory Intelligence, Growth Opportunities, and GST calculations.
+- **Deterministic Financials + Grounded AI:** KPIs, product trend rankings, Ordinary Least Squares trend + seasonal forecasts (`Lowest` / `Average` / `Highest`), and sensitivity models are deterministic. Server-side Gemini integration interprets verified numbers strictly within role scope and falls back deterministically when `GEMINI_API_KEY` is absent.
+- **Technical SEO & Accessibility (WCAG 2.1 AA):** Dynamic `index, follow` on the public role-selector landing page with `robots.txt`, `sitemap.xml`, brand SVG favicon, Open Graph metadata, and `WebApplication` JSON-LD; automatic `noindex, nofollow` inside private workspaces and `X-Robots-Tag: noindex, nofollow` on `/api/*`. Keyboard skip-link, `:focus-visible` outlines, live alert/status regions, accessible chart descriptions, and zero horizontal overflow across desktop, tablet, and mobile viewports.
 
 ## Technology Stack
-- **Frontend:** React 19, TypeScript, Tailwind CSS v4, Recharts, Lucide Icons
-- **Backend:** Node.js, Express, TypeScript (`tsx`)
-- **Data Processing & Exports:** ExcelJS (`.xlsx` & `.csv` parsing and multi-sheet `.xlsx` export), `pdfjs-dist` (`.pdf` extraction), jsPDF + jspdf-autotable (`.pdf` executive reports)
-- **AI Integration:** Server-side `@google/genai` (`gemini-4-hydrogen`) with strict RBAC context scoping and automatic deterministic fallback
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, Recharts, Lucide Icons
+- **Backend:** Node.js, Express, TypeScript (`server.ts`, runnable directly via `node server.ts` on Node >= 22 or `tsx server.ts`)
+- **Parsing & Exports:** `exceljs` (`.xlsx` read & multi-sheet export), `pdfjs-dist` (`.pdf` text extraction), `jspdf` + `jspdf-autotable` (`.pdf` executive reports)
+- **AI Integration:** Server-side `@google/genai` with deterministic analytical fallback
 
-## Key Features & Usage
-- **Authentication & User Management:** Sign Up, Log In, Forgot/Reset Password, Owner-created Manager/Employee accounts with auto-generated unique login identifiers and one-time strong temporary passwords (forced change on first login), plus Sandbox Demo mode.
-- **Upload Data & Quick Business Ledger Entry:** Smart column detection, Data Quality Score, duplicate flagging, and multi-product ledger rows (`Quantity × Price per Product`) that automatically synchronize Product Names and Selling Prices across Inventory and Product Intelligence.
-- **17-Section Workspace Navigation:** Overview, Upload Data, Business Intelligence (with Data Trust Centre), Sales Intelligence, GST & Taxation, Financial Intelligence, Product Intelligence, Inventory Intelligence, Customer Intelligence, Marketing Intelligence, Risk Monitoring, Growth Opportunities, What-If Simulator, AI Business Assistant, Reports (Full Timeline, Monthly Focus, Quarterly Summary), Action Tracker, and Settings.
+## Quick Start & Deployment
 
-## Running Locally & Deployment
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Configure environment variables in `.env` (optional `GEMINI_API_KEY` for AI Assistant synthesis; core analytics run deterministically without it):
-   ```env
-   GEMINI_API_KEY=your_key_here
-   ```
-3. Run unit tests:
-   ```bash
-   npx tsx --test src/shared/analyticsEngine.test.ts
-   ```
-4. Start development server on port `3000`:
-   ```bash
-   npm run dev
-   ```
-5. Build for production and start:
-   ```bash
-   npm run build
-   npm start
-   ```
+### 1. Install Dependencies
+```bash
+npm install
+```
 
-## Assumptions & Limitations
-- **GST & Tax Estimates:** Output GST, Input Tax Credit, CGST/SGST, and IGST are estimates based on user-configured slabs and entered transactions. PIZPREDICT AI does not submit official government filings.
-- **Forecasting Threshold:** Statistical predictions require at least 3 historical months; fewer than 3 months display an explicit data sufficiency notice rather than fabricated forecasts.
-- **No External Email Server:** Password recovery codes and staff temporary credentials are displayed securely inside the application UI as application login credentials rather than dispatched via external SMTP.
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` for local runs (optional in development; recommended for production):
+```env
+SESSION_SECRET=replace-with-a-long-random-production-secret
+GEMINI_API_KEY=your_gemini_api_key_here
+APP_URL=https://your-domain.example
+ALLOWED_ORIGINS=https://your-domain.example
+```
 
-## Live Application Link
-- Development / Deployment URL: Configured at runtime via hosting environment (`APP_URL`).
+### 3. Run Unit & Integration Tests
+```bash
+npm test
+```
+
+### 4. Type Check, Build & Run
+```bash
+# Development server (port 3000)
+npm run dev
+
+# Production build & server
+npm run build
+NODE_ENV=production npm start
+```
+
+### Dual Deployment Compatibility
+- **Full-Stack Node Deployment (`npm run build && npm start`):** Express serves the Vite production bundle with immutable caching on `/assets/*`, `no-cache` on HTML entrypoints, gzip API compression, security headers (`X-Content-Type-Options`, `Cross-Origin-Opener-Policy`, `Strict-Transport-Security` over HTTPS), CORS/Origin validation, and serialized atomic persistence (`data/pizpredict-store.json`).
+- **Static Hosting Fallback (`vite preview` / static CDN):** If a deployed host serves only static frontend assets (returning `404`/`text/html` on `/api/*` before any backend JSON response is observed), the frontend smoothly transitions to browser-local persistence (`localStorage`) so role workspaces remain interactive. Once a real backend responds with JSON, errors are surfaced transparently rather than silently switching to local data.
+
+## Security & Operational Safeguards
+- **Authentication & Recovery:** `scrypt` per-user salted password hashing, timing-safe HMAC-SHA256 session tokens, timing-safe recovery token comparison, 5-attempt lockout on `/api/auth/reset-password`, and zero unauthenticated recovery-code disclosure in `/api/auth/forgot-password`.
+- **Upload Validation:** 8 MB payload limit, 10,000-row cap, strict OOXML `PK` signature checks on `.xlsx`, `%PDF-` signature checks on `.pdf`, CSV null-byte checks, explicit rejection of legacy binary `.xls`, and formula-injection escaping (`'=`, `'+`, `'-`, `'@`) on CSV/Excel exports.
+- **Strict Calendar Date Validation:** Rejects non-existent calendar dates (e.g., `2026-02-31`, `2026-04-31`) across CSV parsing, Quick Ledger, and Marketing campaign ranges.
+
+## Known Limitations
+1. **JSON File Store vs. Multi-Instance Database:** Workspace data persists atomically in `data/pizpredict-store.json` (serialized write queue to prevent concurrent write races). High-concurrency multi-replica horizontal scaling would require swapping `server/store.ts` to PostgreSQL or Firestore.
+2. **No External SMTP Mailer:** Forgot-password recovery records reset tokens server-side without returning codes over HTTP; environments requiring email-based self-service reset should wire an SMTP/transactional mail provider into `/api/auth/forgot-password`.
+3. **Forecasting Minimum History:** Statistical trend and prediction intervals require at least 3 historical months (`Insufficient` notice rendered transparently below 3 months).
+4. **GST Estimates Only:** GST computations support intra-state (CGST/SGST) and inter-state (IGST) planning estimates and do not file official tax returns.
+5. **Transitive Advisories in `exceljs@4.4.0`:** `bun audit` identifies 3 transitive advisories inside `exceljs@4.4.0` (`unzipper`, `glob`, `uuid`), the latest published `4.x` release. Risk is mitigated by an 8 MB size cap, OOXML zip header validation, 25-page/10k-row extraction bounds, and parsing only untrusted owner uploads into flat key-value strings.

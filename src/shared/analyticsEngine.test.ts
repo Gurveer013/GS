@@ -8,12 +8,25 @@ import {
   classifyProductRevenueTrends,
   computeForecast,
   computeGrowthPct,
+  computeGstSummary,
   computeQuantityFromRevenue,
   runWhatIfSimulation,
   safeDiv,
 } from './analyticsEngine';
 import { createEmptyDataset, createSampleDataset } from './sampleDataset';
-import { detectColumnMappings, applyColumnMappings, parseCsvText, normalizeDateString } from './dataProcessor';
+import {
+  detectColumnMappings,
+  applyColumnMappings,
+  isValidCalendarDate,
+  parseCsvText,
+  normalizeDateString,
+} from './dataProcessor';
+import {
+  isValidIsoDate,
+  redactDatasetForRole,
+  sanitizeSpreadsheetCell,
+  validateCampaignPayload,
+} from './workspaceService';
 
 test('safeDiv and computeGrowthPct guard against division by zero', () => {
   assert.equal(safeDiv(100, 0), null);
@@ -198,4 +211,108 @@ test('Replacing sample data with custom product entries produces exact outputs f
 
   const growthInsights = snap.insights.filter((i) => i.category === 'growth');
   assert.ok(growthInsights.length >= 3, 'Expected Growth Opportunities to populate from custom product entries');
+  assert.ok(
+    snap.insights.some((i) => i.key === 'risk-missing-expenses'),
+    'Expected missing-expenses prompt when sales are entered without expenses'
+  );
 });
+
+test('computeGstSummary accurately handles regular, composition, unregistered, and inter-state supply', () => {
+  const ds = createEmptyDataset('b-gst', 'GST Store', 'Retail');
+  ds.transactions.push(
+    { id: 's1', businessId: 'b-gst', date: '2026-11-01', type: 'sale', category: 'Retail', description: 'Sale', amount: 10000, gstRate: 18, isTaxable: true, source: 'quick-ledger' },
+    { id: 'e1', businessId: 'b-gst', date: '2026-11-05', type: 'expense', category: 'Rent', description: 'Rent', amount: 2000, gstRate: 18, isTaxable: true, source: 'quick-ledger' }
+  );
+
+  // Regular intra-state
+  const regIntra = computeGstSummary(ds.transactions, ds);
+  assert.equal(regIntra.outputGstEstimate, 1800);
+  assert.equal(regIntra.inputGstEstimate, 360);
+  assert.equal(regIntra.netGstPayable, 1440);
+  assert.equal(regIntra.cgstEstimate, 720);
+  assert.equal(regIntra.sgstEstimate, 720);
+  assert.equal(regIntra.igstEstimate, 0);
+
+  // Regular inter-state
+  ds.gstConfig.supplyType = 'inter_state';
+  const regInter = computeGstSummary(ds.transactions, ds);
+  assert.equal(regInter.igstEstimate, 1440);
+  assert.equal(regInter.cgstEstimate, 0);
+
+  // Composition scheme (1% turnover, 0 ITC)
+  ds.gstConfig.registrationStatus = 'composition';
+  const comp = computeGstSummary(ds.transactions, ds);
+  assert.equal(comp.outputGstEstimate, 100);
+  assert.equal(comp.inputGstEstimate, 0);
+  assert.equal(comp.netGstPayable, 100);
+
+  // Unregistered (0 net GST)
+  ds.gstConfig.registrationStatus = 'unregistered';
+  const unreg = computeGstSummary(ds.transactions, ds);
+  assert.equal(unreg.netGstPayable, 0);
+});
+
+test('redactDatasetForRole and sanitizeSpreadsheetCell enforce strict role isolation and formula safety', () => {
+  const sample = createSampleDataset('b-rbac', 'RBAC Store');
+
+  const emp = redactDatasetForRole(sample, 'employee');
+  assert.equal(emp.transactions.length, 0);
+  assert.equal(emp.campaigns.length, 0);
+  assert.ok(emp.products.every((p) => p.purchaseCost === null));
+
+  const mgr = redactDatasetForRole(sample, 'manager');
+  assert.ok(mgr.transactions.length > 0);
+  assert.ok(mgr.transactions.every((t) => t.type === 'sale'));
+  assert.equal(mgr.gstConfig.registrationStatus, 'unregistered');
+
+  assert.equal(sanitizeSpreadsheetCell('=CMD|calc'), "'=CMD|calc");
+  assert.equal(sanitizeSpreadsheetCell('+SUM(A1)'), "'+SUM(A1)");
+  assert.equal(sanitizeSpreadsheetCell('-10+5'), "'-10+5");
+  assert.equal(sanitizeSpreadsheetCell('@HYPERLINK'), "'@HYPERLINK");
+  assert.equal(sanitizeSpreadsheetCell('Normal Product Name'), 'Normal Product Name');
+});
+
+test('Calendar date validators reject impossible dates and inverted campaign date ranges', () => {
+  assert.equal(isValidCalendarDate(2024, 2, 29), true);
+  assert.equal(isValidCalendarDate(2026, 2, 29), false);
+  assert.equal(isValidCalendarDate(2026, 4, 31), false);
+  assert.equal(normalizeDateString('2026-02-31'), null);
+  assert.equal(normalizeDateString('31/02/2026'), null);
+  assert.equal(normalizeDateString('2026-13-01'), null);
+  assert.equal(normalizeDateString('2024-02-29'), '2024-02-29');
+
+  assert.equal(isValidIsoDate('2026-11-30'), true);
+  assert.equal(isValidIsoDate('2026-11-31'), false);
+
+  const badDateCamp = validateCampaignPayload({
+    name: 'Holiday Push',
+    channel: 'Instagram Ads',
+    startDate: '2026-02-30',
+    endDate: '2026-03-05',
+    budget: 5000,
+    expenditure: 3000,
+  });
+  assert.ok(badDateCamp.error);
+
+  const invertedCamp = validateCampaignPayload({
+    name: 'Holiday Push',
+    channel: 'Instagram Ads',
+    startDate: '2026-11-20',
+    endDate: '2026-11-10',
+    budget: 5000,
+    expenditure: 3000,
+  });
+  assert.match(invertedCamp.error || '', /End date cannot be earlier/i);
+
+  const validCamp = validateCampaignPayload({
+    name: 'Holiday Push',
+    channel: 'Instagram Ads',
+    startDate: '2026-11-01',
+    endDate: '2026-11-20',
+    budget: 5000,
+    expenditure: 3000,
+  });
+  assert.equal(validCamp.error, undefined);
+  assert.ok(validCamp.campaign);
+});
+

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PIZPREDICT AI">
+  <rect width="64" height="64" rx="14" fill="#2563eb" />
+  <path d="M18 46V18h14.5c7.2 0 12 4.3 12 10.7 0 6.5-4.8 10.8-12 10.8H25.5V46H18zm7.5-12.5h6.5c3.2 0 5.2-1.8 5.2-4.8 0-2.9-2-4.7-5.2-4.7h-6.5v9.5z" fill="#ffffff" />
+  <circle cx="46" cy="44" r="5" fill="#34d399" />
+</svg>

@@ -144,7 +144,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       >
         <h2 className="text-base font-semibold">Business Profile & Currency</h2>
         {bizMsg && (
-          <div className="rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-2.5 text-xs text-blue-800 dark:text-blue-200">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 p-2.5 text-xs text-blue-800 dark:text-blue-200"
+          >
             {bizMsg}
           </div>
         )}
@@ -190,13 +194,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         ) : (
           <>
             {userErr && (
-              <div className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300">
+              <div
+                role="alert"
+                aria-live="polite"
+                className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300"
+              >
                 {userErr}
               </div>
             )}
 
             {issuedCreds && (
-              <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-4 space-y-2.5 text-xs">
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-4 space-y-2.5 text-xs"
+              >
                 <div className="font-semibold text-emerald-900 dark:text-emerald-200">
                   Generated Application Login Credentials (Shown Once)
                 </div>
@@ -264,6 +276,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
               <table className="w-full text-left text-xs">
+                <caption className="sr-only">Workspace team accounts and roles</caption>
                 <thead className="bg-slate-50 dark:bg-slate-800/60">
                   <tr>
                     <th className="px-3 py-2.5 font-medium">Name</th>
@@ -328,6 +341,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <h2 className="text-base font-semibold">Owner & Manager Audit Log</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Security and workspace activity audit log</caption>
               <thead className="bg-slate-50 dark:bg-slate-800/60">
                 <tr>
                   <th className="px-3 py-2 font-medium">Timestamp</th>

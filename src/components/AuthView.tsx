@@ -116,6 +116,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, isDark, onT
         </div>
         <button
           type="button"
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           onClick={onToggleTheme}
           className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
         >
@@ -171,7 +172,11 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, isDark, onT
         </section>
 
         {error && (
-          <div className="max-w-xl mx-auto w-full rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="max-w-xl mx-auto w-full rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2"
+          >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -244,6 +249,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, isDark, onT
           </div>
         </section>
       </main>
+
+      <footer className="border-t border-slate-200/80 dark:border-slate-800 px-6 py-4 text-center text-xs text-slate-600 dark:text-slate-400">
+        PIZPREDICT AI · Minimum Data Input → Maximum Business Intelligence → Better Business Decisions
+      </footer>
     </div>
   );
 };
@@ -289,7 +298,11 @@ export const MustChangePasswordView: React.FC<{
           </p>
         </div>
         {error && (
-          <div className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-300">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-300"
+          >
             {error}
           </div>
         )}

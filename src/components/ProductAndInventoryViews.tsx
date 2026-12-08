@@ -134,6 +134,7 @@ export const ProductIntelligenceView: React.FC<{
 
         <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Product sales ranking and margin metrics</caption>
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Product Name</th>
@@ -186,7 +187,11 @@ export const ProductIntelligenceView: React.FC<{
           </table>
         </div>
 
-        <div className="h-64 w-full pt-2">
+        <div
+          role="img"
+          aria-label="Bar chart comparing revenue across top products"
+          className="h-64 w-full pt-2"
+        >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={activeProducts.slice(0, 10)} margin={{ top: 8, right: 16, left: 4, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
@@ -352,6 +357,8 @@ export const InventoryIntelligenceView: React.FC<{
 
           {msg && (
             <div
+              role={msg.type === 'err' ? 'alert' : 'status'}
+              aria-live="polite"
               className={`rounded-lg border p-3 text-xs ${
                 msg.type === 'ok'
                   ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
@@ -455,6 +462,7 @@ export const InventoryIntelligenceView: React.FC<{
       <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Inventory stock quantities, pricing, reorder levels, and status</caption>
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Product Name</th>
@@ -523,7 +531,7 @@ export const InventoryIntelligenceView: React.FC<{
                         type="button"
                         aria-label={`Edit ${p.name}`}
                         onClick={() => selectForEdit(p)}
-                        className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -532,7 +540,7 @@ export const InventoryIntelligenceView: React.FC<{
                           type="button"
                           aria-label={`Delete ${p.name}`}
                           onClick={() => handleDelete(p.productId, p.name)}
-                          className="p-1.5 rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="p-2 rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
