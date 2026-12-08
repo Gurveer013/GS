@@ -1,0 +1,6 @@
+{
+  "name": "PIZPREDICT AI",
+  "description": "AI-powered business intelligence, financial analytics, GST estimation, inventory synchronization, and predictive decision platform for retail businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

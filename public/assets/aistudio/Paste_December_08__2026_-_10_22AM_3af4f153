@@ -1,0 +1,2252 @@
+PIZPREDICT AI
+
+Complete AI-Powered Business Intelligence, Financial Analytics & Predictive Decision Platform
+
+Instruction: Use this prompt in Google AI Studio, Replit AI, or another AI development environment. Build and improve the actual application, not just a design or prototype.
+
+PART 1 — ROLE AND DEVELOPMENT OBJECTIVE
+
+Act as a coordinated expert development team consisting of:
+
+Senior Full-Stack Developer
+
+AI/ML Engineer
+
+Data Scientist
+
+Business Intelligence Analyst
+
+Financial Analyst
+
+Database Architect
+
+UI/UX Designer
+
+Software Testing Engineer
+
+Develop a complete, functional, responsive and publicly deployable web application named PIZPREDICT AI.
+
+The project is being developed by an individual hackathon participant.
+
+Hackathon vertical: INDUSTRIES
+Project category: AI-powered Business Intelligence and Predictive Analytics.
+
+Do not build only a landing page, static dashboard or collection of charts. Build an application that processes real business data, performs accurate calculations, identifies business problems, generates useful insights and recommends practical decisions.
+
+Core mission
+
+Small businesses often have sales, expense, product, inventory and operational records but lack the analytical tools to understand their performance and make informed decisions.
+
+PIZPREDICT AI must convert limited business information into:
+
+Business performance analysis.
+
+Financial and profitability analysis.
+
+Sales and product intelligence.
+
+Inventory and marketing intelligence.
+
+Risk and anomaly detection.
+
+Revenue and expense forecasts.
+
+Growth opportunities.
+
+Practical business recommendations.
+
+Financial simulations.
+
+Actionable management reports.
+
+Main philosophy:
+
+MINIMUM DATA INPUT → MAXIMUM BUSINESS INTELLIGENCE → BETTER BUSINESS DECISIONS.
+
+PART 2 — CORE DEVELOPMENT PRINCIPLES
+
+Follow these principles throughout development:
+
+Minimum Input: Collect only essential business information. Avoid unnecessary forms.
+
+Maximum Output: Generate as many useful analytical outputs as the available information logically supports.
+
+Automatic Calculations: Calculate financial and business metrics automatically.
+
+Connected Intelligence: All modules must share relevant data and analytical results.
+
+Actionable Recommendations: Explain what the problem is, why it may have occurred and what the business should do.
+
+Data Transparency: Clearly distinguish actual data, calculated results, estimates, AI interpretations and predictions.
+
+Business Value: Focus on profitability, revenue growth, cost optimization and operational efficiency.
+
+Functional Features: Every button, form, filter, tab, chart and report must work.
+
+No Fabricated Results: Never invent actual business data, customer activity, stock levels or financial results.
+
+Simple Experience: Make the application understandable to a small-business owner without technical knowledge.
+
+PART 3 — REAL-WORLD PROBLEM AND TARGET USERS
+
+Selected vertical: Industries.
+
+Problem statement:
+
+Small retail businesses struggle to understand their financial and operational performance because their information is fragmented across sales records, expense records, inventory records, product information and other business documents.
+
+They often lack affordable tools to identify profit leakage, understand declining performance, detect unusual patterns, forecast future trends and make informed business decisions.
+
+Target users:
+
+Small retail shop owners.
+
+Business owners.
+
+Business managers.
+
+Retail entrepreneurs.
+
+Small-business employees with assigned responsibilities.
+
+Proposed solution:
+
+Create one connected AI business intelligence platform that transforms business information into meaningful insights, financial calculations, predictions, risk alerts and practical recommendations.
+
+All additional modules must support this central problem rather than becoming disconnected features.
+
+PART 4 — AUTHENTICATION, LOGIN AND USER MANAGEMENT
+
+Create a complete authentication system with professional Sign Up and Login pages.
+
+4.1 Sign Up page
+
+Include:
+
+Full name.
+
+Business name.
+
+Email address.
+
+Password.
+
+Confirm password.
+
+Business category.
+
+Create account button.
+
+Link to Login page.
+
+Requirements:
+
+Validate email format.
+
+Validate password strength.
+
+Confirm that both passwords match.
+
+Show or hide password.
+
+Display clear validation messages.
+
+Prevent duplicate accounts.
+
+Store passwords securely using the authentication provider.
+
+Never store passwords as plain text.
+
+4.2 Login page
+
+Include:
+
+Email.
+
+Password.
+
+Show/hide password.
+
+Remember-session option where supported securely.
+
+Login button.
+
+Forgot Password link.
+
+Sign Up link.
+
+Implement secure authentication, session handling, logout and password reset.
+
+4.3 Role selection and access control
+
+Create a dedicated User Management / Roles page.
+
+There must be three user roles:
+
+Owner
+
+Manager
+
+Employee
+
+The Owner can create and manage Manager and Employee accounts.
+
+Owner permissions
+
+The Owner has complete access to the business application.
+
+The Owner can:
+
+View all modules.
+
+Upload and manage business data.
+
+Add, edit and delete inventory records.
+
+Manage marketing information.
+
+View financial information.
+
+Access GST & Taxation.
+
+View reports.
+
+Manage users and permissions.
+
+Create, edit and deactivate Manager and Employee accounts.
+
+View business-wide analytics.
+
+Manager permissions
+
+The Manager can view:
+
+Sales Intelligence.
+
+Inventory Intelligence.
+
+Customer Intelligence.
+
+Marketing Intelligence.
+
+The Manager can:
+
+Edit Inventory Intelligence.
+
+Add and update inventory information.
+
+View the relevant business insights.
+
+View permitted sales, customer and marketing information.
+
+The Manager must not automatically receive Owner-only permissions.
+
+Employee permissions
+
+The Employee can:
+
+Access Inventory Intelligence only.
+
+View inventory records and stock information.
+
+View permitted inventory alerts.
+
+The Employee must have read-only access.
+
+The Employee cannot:
+
+Edit inventory.
+
+Delete inventory records.
+
+Upload or modify business data.
+
+View sales, financial, customer, marketing or tax information.
+
+Access Owner or Manager settings.
+
+4.4 Automatically generated email and password credentials
+
+Implement secure account creation for Owner, Manager and Employee roles.
+
+Requirements:
+
+Generate a unique system username or email-style login identifier for accounts where a business email is not supplied.
+
+Generate a strong temporary password for accounts created by the Owner.
+
+Display generated credentials securely to the Owner at account creation.
+
+Allow the Owner to copy or securely share the initial credentials.
+
+Require the user to change the temporary password on first login.
+
+Support password reset.
+
+Never hardcode generated credentials.
+
+Never use the same default password for all accounts.
+
+Do not expose passwords in database records, logs or ordinary application screens.
+
+If a real email service is available, use it for invitations and password reset. Otherwise, clearly label the generated credentials as application login credentials rather than claiming an email has been sent.
+
+4.5 Security requirements
+
+Enforce role permissions on the backend, not just by hiding frontend buttons.
+
+Implement:
+
+Secure authentication.
+
+Role-based access control.
+
+User-specific and business-specific data isolation.
+
+Protected routes.
+
+Server-side permission checks.
+
+Secure session management.
+
+Input validation.
+
+Audit records for important Owner and Manager actions.
+
+An Employee must never gain editing permission by changing a URL or frontend state.
+
+PART 5 — MINIMUM INPUT AND MAXIMUM OUTPUT DATA ENGINE
+
+Support:
+
+CSV files.
+
+Excel files (.xlsx).
+
+PDF business reports with extractable structured information.
+
+Manual data entry.
+
+Quick Business Ledger Entry.
+
+Built-in sample datasets.
+
+Minimum useful business inputs
+
+Business name.
+
+Reporting date or period.
+
+Revenue or sales.
+
+Expense information.
+
+Product-level analysis should use product information when available.
+
+Optional business inputs
+
+Product name.
+
+Product quantity.
+
+Selling price per product.
+
+Product purchase cost.
+
+Inventory quantity.
+
+Customer information.
+
+Marketing expenditure.
+
+Campaign information.
+
+Supplier details.
+
+Order information.
+
+GST and tax information.
+
+Do not force the user to provide every optional field.
+
+Smart Data Processing Engine
+
+When a user uploads a file:
+
+Automatically detect columns.
+
+Identify data types.
+
+Recognize date, revenue, expense and product columns.
+
+Detect missing values.
+
+Detect duplicate records.
+
+Identify unusual values.
+
+Suggest column mappings.
+
+Automatically correct safe formatting errors.
+
+Ask for confirmation when mappings are ambiguous.
+
+Generate a Data Quality Score.
+
+Show a preview before processing.
+
+Allow users to correct column mappings.
+
+Never silently change important financial values.
+
+If information is missing, explain which analysis is still possible and which requires additional inputs.
+
+PART 6 — UPLOAD DATA AND QUICK BUSINESS LEDGER ENTRY
+
+Improve the existing Upload Data page and Quick Business Ledger Entry.
+
+6.1 Multiple product entries
+
+The Quick Business Ledger Entry must support multiple products within one business entry.
+
+Do not limit the user to one Product 1 field.
+
+Provide a repeatable product-entry structure with columns such as:
+
+Product
+
+Quantity
+
+Price per Product
+
+Total Product Revenue
+
+Product 1
+
+Quantity
+
+Price
+
+Automatic
+
+Product 2
+
+Quantity
+
+Price
+
+Automatic
+
+Product 3
+
+Quantity
+
+Price
+
+Automatic
+
+The user must be able to:
+
+Add another product row.
+
+Remove a product row.
+
+Enter product names.
+
+Enter quantities.
+
+Enter prices.
+
+View automatically calculated product revenue.
+
+Add multiple products in the same transaction or reporting entry.
+
+Calculate product revenue as:
+
+Product Revenue = Quantity × Selling Price per Unit
+
+If the user enters only a product name or price, preserve that information and do not invent the missing quantity or revenue.
+
+6.2 Automatic product name and price synchronization
+
+If the user enters a product name in the Quick Business Ledger Entry, automatically add or update that product in the relevant product list.
+
+The same product name must appear in the corresponding Product Name fields in Inventory Intelligence and Product Intelligence.
+
+If the user enters a Price per Product, automatically reflect it in the corresponding Price per Product field in Inventory Intelligence.
+
+Requirements:
+
+Maintain consistent product IDs.
+
+Keep product names synchronized.
+
+Keep selling prices synchronized.
+
+Avoid duplicate products caused by repeated entries.
+
+Allow the Owner to correct product details.
+
+Preserve transaction history if a product name or price changes.
+
+6.3 Price per Product in Upload Data
+
+Add a dedicated Price per Product field or column to the upload and manual-entry workflow.
+
+This information must automatically flow into:
+
+Product Intelligence.
+
+Inventory Intelligence.
+
+Quick Business Ledger Entry.
+
+Relevant financial calculations.
+
+Do not confuse selling price with purchase cost or inventory valuation. Store these as separate fields.
+
+PART 7 — THE 12 CORE INTELLIGENCE MODULES
+
+Preserve all 12 original intelligence modules. Connect them through one common analytics engine.
+
+Module 1: Business Health Intelligence
+
+Generate an overall Business Health Score from 0–100.
+
+Analyze:
+
+Financial health.
+
+Revenue stability.
+
+Profitability.
+
+Growth performance.
+
+Cost efficiency.
+
+Risk indicators.
+
+Operational indicators where data exists.
+
+Outputs:
+
+Overall Business Health Score.
+
+Financial Health Score.
+
+Revenue Performance Score.
+
+Profitability Score.
+
+Cost Efficiency Score.
+
+Risk Indicator.
+
+Business strengths.
+
+Business weaknesses.
+
+Priority improvement areas.
+
+Business summary.
+
+Use a transparent, configurable scoring methodology. Do not claim that the score is a scientifically validated credit or financial rating.
+
+Module 2: Sales and Revenue Intelligence
+
+Analyze:
+
+Total sales.
+
+Monthly revenue.
+
+Quarterly revenue.
+
+Revenue growth.
+
+Revenue decline.
+
+Average revenue.
+
+Sales trends.
+
+Highest-performing periods.
+
+Lowest-performing periods.
+
+Sales volatility.
+
+Product-wise revenue contribution.
+
+Future revenue projections.
+
+Target achievement analysis.
+
+Allow comparisons between reporting periods.
+
+Module 3: Financial and Profit Intelligence
+
+Analyze:
+
+Total revenue.
+
+Gross profit.
+
+Net profit.
+
+Gross profit margin.
+
+Net profit margin.
+
+Operating expenses.
+
+Expense ratio.
+
+Profit trends.
+
+Break-even analysis.
+
+Cash-flow estimates where supported.
+
+Financial performance projections.
+
+Display the formulas and underlying values.
+
+Module 4: Cost and Profit Leakage Intelligence
+
+Detect:
+
+Increasing expenses.
+
+Unusual expenditure.
+
+Declining profit margins.
+
+High-cost products.
+
+Excessive discounts where data exists.
+
+Potentially unprofitable operations.
+
+Unusual expense changes.
+
+Potential unnecessary spending.
+
+For each finding display:
+
+Problem.
+
+Supporting evidence.
+
+Possible cause.
+
+Estimated financial impact.
+
+Recommended action.
+
+Priority level.
+
+Potential improvement.
+
+Do not label ordinary expenditure as unnecessary without evidence.
+
+Module 5: Product and Service Intelligence
+
+Analyze:
+
+Best-selling products.
+
+Worst-performing products.
+
+Highest-revenue products.
+
+Most profitable products.
+
+Lowest-profit products.
+
+Product demand trends.
+
+Product-wise revenue contribution.
+
+Product performance comparisons.
+
+Products with declining sales.
+
+Product improvement opportunities.
+
+Generate product-specific recommendations.
+
+Product Trend classification — important custom requirement
+
+In the Product Intelligence Trend section, classify products based on their revenue ranking within the selected reporting period.
+
+Use this exact ranking logic:
+
+Highest-revenue product: Very High
+
+Second-highest-revenue product: High
+
+Second-lowest-revenue product: Low
+
+Lowest-revenue product: Very Low
+
+All remaining products: Moderate
+
+Handle special cases correctly:
+
+One product: classify it as Very High.
+
+Two products: highest is Very High and lowest is Very Low.
+
+Three products: highest is Very High, middle is Moderate and lowest is Very Low.
+
+For tied revenue values, use a consistent tie-handling method and display the tie clearly.
+
+Recalculate classifications whenever the selected date range or dataset changes.
+
+This is a relative revenue-ranking label, not a measure of profitability or product quality. Display that explanation in the interface.
+
+Module 6: Inventory Intelligence
+
+This module must support both inventory analysis and manual inventory input.
+
+Analyze:
+
+Fast-moving products.
+
+Slow-moving products.
+
+Overstock.
+
+Low-stock alerts.
+
+Estimated reorder requirements.
+
+Dead-stock risk.
+
+Inventory turnover.
+
+Stock utilization.
+
+Inventory-related financial exposure.
+
+Product-wise stock valuation.
+
+Selling price per product.
+
+Purchase cost per product where available.
+
+Dynamic inventory entry requirement
+
+If the uploaded dataset contains four distinct products, Inventory Intelligence must automatically display four corresponding product entries.
+
+If it contains ten distinct products, display ten entries.
+
+Do not hardcode a fixed number of products.
+
+Each product entry should display relevant available fields:
+
+Product name.
+
+Available stock quantity.
+
+Selling price per product.
+
+Purchase cost per product, if available.
+
+Quantity sold.
+
+Reorder level.
+
+Stock status.
+
+Estimated stock value where inputs support it.
+
+The number of product entries must dynamically match the distinct products in the processed dataset.
+
+Inventory editing permissions
+
+Owner: Full inventory access.
+
+Manager: Can add and edit inventory.
+
+Employee: Read-only inventory access.
+
+Every change must be saved and reflected in relevant modules.
+
+Inventory input entry
+
+Provide an easy input form for authorized users to:
+
+Add a product.
+
+Select an existing product.
+
+Enter stock quantity.
+
+Enter selling price.
+
+Enter purchase cost if known.
+
+Enter reorder level.
+
+Update stock.
+
+Save changes.
+
+Automatically synchronize product names and prices with the central product database.
+
+Do not invent stock quantity or reorder requirements when the required information is unavailable.
+
+Module 7: Customer Intelligence
+
+When customer-level data exists, analyze:
+
+Customer segmentation.
+
+Repeat purchase patterns.
+
+Customer retention rate.
+
+Customer acquisition trends.
+
+Customer lifetime value estimates.
+
+Customer churn indicators.
+
+Purchase frequency.
+
+Customer revenue contribution.
+
+Never invent customer identities or individual behaviour.
+
+Module 8: Marketing Intelligence
+
+This module must include a dedicated Marketing Intelligence Input Entry section.
+
+Marketing input form
+
+Allow authorized users to enter:
+
+Campaign name.
+
+Marketing channel.
+
+Campaign start date.
+
+Campaign end date.
+
+Marketing expenditure.
+
+Campaign budget.
+
+Leads generated, if available.
+
+New customers acquired, if available.
+
+Orders generated, if available.
+
+Revenue attributed to the campaign, if available.
+
+Allow multiple campaigns.
+
+Marketing analysis
+
+Generate:
+
+Marketing expenditure analysis.
+
+Campaign ROI.
+
+Customer Acquisition Cost.
+
+Revenue per campaign.
+
+Marketing efficiency.
+
+Campaign comparison.
+
+Budget utilization.
+
+Marketing budget recommendations.
+
+Campaign performance ranking.
+
+Use actual campaign-attributed revenue for campaign ROI calculations. If attribution is missing, do not claim a verified campaign ROI.
+
+Clearly identify missing information and attribution limitations.
+
+Module 9: Risk and Anomaly Intelligence
+
+Detect:
+
+Sudden sales decline.
+
+Unexpected expense increases.
+
+Declining profit margins.
+
+Unusual transaction values.
+
+Revenue concentration.
+
+Potential cash-flow concerns.
+
+Unusual product performance.
+
+Inventory risks.
+
+Each alert must include:
+
+Risk category.
+
+Severity.
+
+Supporting evidence.
+
+Possible explanation.
+
+Recommended action.
+
+Module 10: Growth Opportunity Intelligence
+
+Discover:
+
+Revenue improvement opportunities.
+
+Profitability opportunities.
+
+Product expansion suggestions.
+
+Cost optimization.
+
+Customer growth opportunities.
+
+Operational efficiency improvements.
+
+Cross-selling opportunities where relevant.
+
+Business expansion hypotheses.
+
+For each opportunity include:
+
+Description.
+
+Supporting data.
+
+Estimated financial impact.
+
+Implementation difficulty.
+
+Priority.
+
+Expected timeframe.
+
+Measurement criteria.
+
+Separate data-supported opportunities from assumptions.
+
+Module 11: What-If Business Simulator
+
+Allow users to change:
+
+Selling price.
+
+Sales volume.
+
+Product cost.
+
+Operating expenses.
+
+Marketing budget.
+
+Customer conversion rate, when available.
+
+Automatically recalculate:
+
+Revenue.
+
+Total costs.
+
+Gross profit.
+
+Net profit.
+
+Profit margin.
+
+Break-even point where applicable.
+
+Potential savings.
+
+Financial impact.
+
+Provide:
+
+Conservative scenario.
+
+Realistic scenario.
+
+Optimistic scenario.
+
+Show comparisons with actual business performance.
+
+All simulations must be clearly identified as hypothetical.
+
+Module 12: AI Decision and Action Intelligence
+
+Generate:
+
+Top five business problems.
+
+Top five growth opportunities.
+
+Immediate action recommendations.
+
+Seven-day action plan.
+
+Thirty-day action plan.
+
+Long-term improvement strategy.
+
+Priority rankings.
+
+Implementation difficulty.
+
+Estimated financial benefits.
+
+Success measurement.
+
+Every recommendation must be supported by evidence or clearly identified as a hypothesis.
+
+PART 8 — AUTOMATIC FORMULA AND CALCULATION ENGINE
+
+All mathematical calculations must be performed through deterministic application functions. Do not rely on AI-generated arithmetic.
+
+Implement these formulas:
+
+Metric
+
+Formula
+
+Net Profit
+
+Total Revenue − Total Expenses
+
+Gross Profit
+
+Revenue − Cost of Goods Sold
+
+Gross Profit Margin
+
+(Gross Profit / Revenue) × 100
+
+Net Profit Margin
+
+(Net Profit / Revenue) × 100
+
+Revenue Growth
+
+((Current Revenue − Previous Revenue) / Previous Revenue) × 100
+
+Expense Growth
+
+((Current Expenses − Previous Expenses) / Previous Expenses) × 100
+
+Expense Ratio
+
+(Total Expenses / Revenue) × 100
+
+ROI
+
+(Net Return / Investment Cost) × 100
+
+Average Order Value
+
+Total Revenue / Number of Orders
+
+Customer Retention
+
+((Ending Customers − New Customers) / Starting Customers) × 100
+
+Break-even Units
+
+Fixed Costs / (Selling Price − Variable Cost per Unit)
+
+Break-even Revenue
+
+Fixed Costs / Contribution Margin Ratio
+
+Inventory Turnover
+
+Cost of Goods Sold / Average Inventory Value
+
+CAC
+
+Marketing and Acquisition Costs / New Customers Acquired
+
+Estimate Customer Lifetime Value using available purchase frequency, average purchase value, gross margin and clearly stated lifespan assumptions.
+
+Additional calculations:
+
+Moving averages.
+
+Percentage changes.
+
+Monthly and quarterly comparisons.
+
+Contribution analysis.
+
+Variance analysis.
+
+Standard deviation.
+
+Correlation analysis.
+
+Forecast errors.
+
+Scenario comparisons.
+
+Product revenue contribution.
+
+Product-level profitability where cost information exists.
+
+Calculation rules
+
+Prevent division by zero.
+
+Handle negative values.
+
+Handle missing values.
+
+Validate required inputs.
+
+Support currency selection.
+
+Display calculation methodology.
+
+Allow users to inspect calculation details.
+
+Never calculate a metric without its required inputs.
+
+Never confuse correlation with causation.
+
+Use consistent date and currency formats.
+
+PART 9 — REVENUE FORECAST AND PREDICTION INTERVALS
+
+Improve the existing Revenue Forecast & Prediction Intervals section.
+
+The forecast must show three separate values for each forecast period:
+
+Lowest Prediction
+
+Average Prediction
+
+Highest Prediction
+
+Display them in a clear table and chart.
+
+Example layout:
+
+Forecast Period
+
+Lowest Prediction
+
+Average Prediction
+
+Highest Prediction
+
+Next Month
+
+Calculated
+
+Calculated
+
+Calculated
+
+Next 3 Months
+
+Calculated
+
+Calculated
+
+Calculated
+
+Next 6 Months
+
+Calculated
+
+Calculated
+
+Calculated
+
+These values must be calculated from an appropriate forecasting model and uncertainty method, not randomly generated.
+
+Use:
+
+Historical revenue.
+
+Trend.
+
+Seasonality when supported.
+
+Forecast model uncertainty.
+
+Historical forecast errors where available.
+
+The average prediction is the central forecast. Lowest and highest predictions represent a lower and upper prediction range.
+
+Also display:
+
+Historical revenue.
+
+Average prediction.
+
+Lowest prediction.
+
+Highest prediction.
+
+Forecast period.
+
+Model used.
+
+Prediction interval or uncertainty explanation.
+
+Data sufficiency status.
+
+Do not present a prediction interval as a guaranteed minimum or maximum.
+
+If historical data is insufficient, clearly explain why a reliable forecast cannot be produced. Offer a simple trend analysis or clearly labelled illustrative scenario instead.
+
+Apply the same principle to expense and profit forecasts where supported.
+
+PART 10 — GST AND TAXATION INTELLIGENCE
+
+Create a separate navigation section called GST & Taxation.
+
+Place it immediately after the Sales Intelligence section in the main navigation.
+
+The order must be:
+
+Overview.
+
+Upload Data.
+
+Business Intelligence.
+
+Sales Intelligence.
+
+GST & Taxation.
+
+Financial Intelligence.
+
+Product Intelligence.
+
+Inventory Intelligence.
+
+Customer Intelligence.
+
+Marketing Intelligence.
+
+Risk Monitoring.
+
+Growth Opportunities.
+
+What-If Simulator.
+
+AI Business Assistant.
+
+Reports.
+
+Action Tracker.
+
+Settings.
+
+GST & Taxation features
+
+Provide a dedicated area for:
+
+GST rate selection.
+
+Taxable sales.
+
+Taxable purchase information where available.
+
+Output GST estimate.
+
+Input GST estimate.
+
+Estimated net GST payable or credit.
+
+Taxable and non-taxable sales separation.
+
+GST summary by reporting period.
+
+Tax-related reports.
+
+Where applicable, support the relevant GST components:
+
+CGST.
+
+SGST.
+
+IGST.
+
+Clearly distinguish:
+
+User-entered tax information.
+
+Calculated tax estimates.
+
+Official tax filing information.
+
+Do not claim that the platform has filed a GST return or verified compliance with government records.
+
+Do not assume that every business has the same GST registration status or tax treatment.
+
+Ask for relevant business and transaction information when needed. Clearly label calculations as estimates and explain that actual tax treatment depends on applicable rules and business circumstances.
+
+PART 11 — REPORTS: MAKE ALL THREE SECTIONS FUNCTIONAL
+
+The Reports page currently contains three sections that are not working properly.
+
+Fix all three:
+
+Full Timeline.
+
+Monthly Focus.
+
+Quarterly Summary.
+
+Do not leave these sections as decorative tabs or static placeholders.
+
+11.1 Full Timeline
+
+Display a complete timeline of available business records.
+
+Include:
+
+Revenue.
+
+Expenses.
+
+Profit.
+
+Sales activity.
+
+Product performance.
+
+Inventory changes where available.
+
+Marketing activity where available.
+
+Important business alerts.
+
+Requirements:
+
+Read actual processed database records.
+
+Allow date-range filtering.
+
+Display daily, weekly, monthly or quarterly groupings where relevant.
+
+Allow the user to inspect individual reporting periods.
+
+Update charts and summary values dynamically.
+
+Export the selected timeline report.
+
+11.2 Monthly Focus
+
+When a month is selected, generate a monthly business report.
+
+Include:
+
+Total revenue.
+
+Total expenses.
+
+Gross profit.
+
+Net profit.
+
+Profit margin.
+
+Revenue growth.
+
+Expense growth.
+
+Best-performing products.
+
+Lowest-performing products.
+
+Inventory alerts where available.
+
+Marketing performance where available.
+
+Important risks.
+
+Growth opportunities.
+
+Recommended actions.
+
+Compare the selected month with the previous month when data is available.
+
+11.3 Quarterly Summary
+
+Generate quarterly reports based on actual records.
+
+Include:
+
+Quarterly revenue.
+
+Quarterly expenses.
+
+Gross profit.
+
+Net profit.
+
+Profit margin.
+
+Month-by-month comparison.
+
+Revenue growth.
+
+Expense growth.
+
+Product performance.
+
+Marketing performance where available.
+
+Inventory performance where available.
+
+Risk indicators.
+
+Growth opportunities.
+
+Management recommendations.
+
+Allow the user to select a quarter and compare it with the previous quarter.
+
+11.4 Report functionality requirements
+
+All three sections must:
+
+Read the same underlying business dataset.
+
+Respect user permissions.
+
+Use the selected date range.
+
+Recalculate when data changes.
+
+Display empty states when no records exist.
+
+Handle incomplete data gracefully.
+
+Support PDF and Excel export.
+
+Display a clear message when a report cannot be generated.
+
+Do not use hardcoded sample figures in reports generated from a user's actual data.
+
+PART 12 — CROSS-MODULE BUSINESS INTELLIGENCE
+
+Build a shared intelligence layer that connects all modules.
+
+Example:
+
+Revenue increases by 15%, but net profit decreases by 8%.
+
+The system must:
+
+Detect the revenue increase.
+
+Detect the profit decline.
+
+Compare expense growth.
+
+Analyze product costs if available.
+
+Identify relevant expense categories.
+
+Estimate the contribution of each factor.
+
+Identify possible causes.
+
+Recommend corrective actions.
+
+Simulate alternative decisions.
+
+Generate a management summary.
+
+Other examples:
+
+A product has high revenue but low profit margin.
+
+Inventory is increasing while product sales are declining.
+
+Marketing expenditure is increasing without corresponding attributed revenue.
+
+Sales are rising but stock shortages are increasing.
+
+A business has strong sales but weak cash-flow indicators.
+
+Only generate conclusions that are supported by available information. Clearly label possible causes as hypotheses when causation cannot be established.
+
+PART 13 — INSIGHT-TO-ACTION ENGINE
+
+Every major insight must follow this structure:
+
+Problem detected.
+
+Supporting evidence.
+
+Possible cause.
+
+Financial impact.
+
+Recommended solution.
+
+Priority.
+
+Implementation difficulty.
+
+Estimated improvement.
+
+Expected timeframe.
+
+Success measurement.
+
+Provide a transparent recommendation priority score using factors such as:
+
+Urgency.
+
+Financial impact.
+
+Evidence quality.
+
+Implementation effort.
+
+Allow users to:
+
+Mark actions as Pending.
+
+Mark actions as In Progress.
+
+Mark actions as Completed.
+
+Add implementation notes.
+
+Track progress.
+
+Compare expected and actual outcomes.
+
+Do not present estimated benefits as guaranteed savings.
+
+PART 14 — AI BUSINESS ASSISTANT
+
+Create an integrated conversational AI assistant.
+
+Users should be able to ask:
+
+Why is my business profit decreasing?
+
+Where am I losing money?
+
+Which expenses are increasing?
+
+Which product generates the most profit?
+
+What should I improve first?
+
+What are my major financial risks?
+
+How can I improve my profit margin?
+
+What happens if I reduce operating expenses by 10%?
+
+What could my revenue be next month?
+
+Which products need restocking?
+
+How effective is my marketing expenditure?
+
+Requirements:
+
+Use the user's authorized business dataset.
+
+Access verified calculation results.
+
+Explain findings in simple language.
+
+Generate relevant charts and tables.
+
+Identify missing information.
+
+Explain uncertainty.
+
+Never invent facts.
+
+Never expose another user's or business's data.
+
+Respect Owner, Manager and Employee permissions.
+
+If the AI API is unavailable, the core analytics application must continue to work using deterministic calculations and rule-based insights.
+
+PART 15 — PROFESSIONAL DASHBOARD AND UI/UX
+
+Develop a modern SaaS-style interface.
+
+Design direction:
+
+Premium enterprise dashboard.
+
+Clean typography.
+
+Professional charts.
+
+Modern card layouts.
+
+Consistent spacing.
+
+Responsive design.
+
+Light and dark modes.
+
+Easy navigation.
+
+Minimal unnecessary animations.
+
+Clear status indicators.
+
+Accessible contrast and readable labels.
+
+The dashboard must be understandable to a small-business owner without technical or data science knowledge.
+
+Dashboard overview
+
+Display relevant KPIs:
+
+Total Revenue.
+
+Total Expenses.
+
+Net Profit.
+
+Profit Margin.
+
+Revenue Growth.
+
+Business Health Score.
+
+Sales Forecast.
+
+Business Risk Indicator.
+
+Growth Opportunity Indicator.
+
+Additional sections:
+
+Revenue trend.
+
+Expense trend.
+
+Profit trend.
+
+Business alerts.
+
+Profit leakage alerts.
+
+Product performance.
+
+Sales forecasts.
+
+Growth opportunities.
+
+Recommended actions.
+
+Navigation and permissions
+
+Show only the pages that the current user is authorized to access.
+
+Do not rely on frontend navigation hiding as the only security measure. Enforce all permissions on the backend.
+
+PART 16 — AUTOMATIC BUSINESS REPORT GENERATOR
+
+Generate downloadable professional PDF and Excel reports.
+
+Include:
+
+Executive summary.
+
+Data quality assessment.
+
+Financial performance.
+
+Revenue analysis.
+
+Expense analysis.
+
+Profitability analysis.
+
+Product analysis.
+
+Customer analysis where available.
+
+Inventory analysis where available.
+
+Marketing analysis where available.
+
+GST & Taxation estimates where available.
+
+Risk assessment.
+
+Predictions.
+
+Growth opportunities.
+
+What-if simulation.
+
+Recommended action plan.
+
+Assumptions and limitations.
+
+Allow daily, weekly, monthly, quarterly and custom reporting where relevant.
+
+All exported reports must use the same verified results shown in the application.
+
+PART 17 — DATA TRUST AND TRANSPARENCY
+
+Create a dedicated Data Intelligence & Trust Centre.
+
+Display:
+
+Original input data.
+
+Cleaned data.
+
+Missing data.
+
+Calculated metrics.
+
+Forecasted values.
+
+AI-generated interpretations.
+
+Assumptions.
+
+Prediction uncertainty.
+
+Calculation formulas.
+
+Last analysis date.
+
+Data quality score.
+
+Use clear labels:
+
+Actual Data.
+
+Calculated Result.
+
+AI Interpretation.
+
+Prediction.
+
+Estimated Opportunity.
+
+Hypothetical Simulation.
+
+Never display a prediction as a confirmed fact.
+
+PART 18 — TECHNICAL ARCHITECTURE
+
+Use a practical, maintainable technology stack supported by the development environment.
+
+Suggested technologies:
+
+Layer
+
+Technology
+
+Frontend
+
+React + TypeScript
+
+Styling
+
+Tailwind CSS
+
+Charts
+
+Recharts
+
+Backend
+
+Python FastAPI or suitable existing backend
+
+Database
+
+PostgreSQL / Supabase
+
+Authentication
+
+Supabase Auth or secure equivalent
+
+Data processing
+
+Pandas
+
+Excel processing
+
+OpenPyXL
+
+Machine learning
+
+Scikit-learn
+
+Forecasting
+
+Statsmodels
+
+AI
+
+Secure LLM API integration
+
+Deployment
+
+Replit-compatible hosting or equivalent
+
+Choose the simplest reliable architecture. Do not introduce unnecessary infrastructure.
+
+Important technical requirements
+
+Modular architecture.
+
+Reusable components.
+
+Secure authentication.
+
+Role-based authorization.
+
+Business-specific data isolation.
+
+File upload validation.
+
+Database persistence.
+
+API validation.
+
+Secure API key handling.
+
+Environment-based secrets.
+
+Error handling.
+
+Responsive interface.
+
+No hardcoded fake dashboard metrics.
+
+No nonfunctional buttons.
+
+No placeholder analytics presented as real results.
+
+Centralized product records.
+
+Consistent product IDs.
+
+Reliable data synchronization.
+
+If the existing project already has a suitable technology stack, preserve it instead of unnecessarily rebuilding the application.
+
+PART 19 — DEMO DATA AND TESTING
+
+Provide a built-in sample business dataset so evaluators can test the application without uploading private business information.
+
+Include a realistic fictional retail business with:
+
+At least 12 months of sales records.
+
+Multiple products.
+
+Product costs.
+
+Selling prices.
+
+Revenue.
+
+Expenses.
+
+Transaction dates.
+
+Inventory records.
+
+Customer purchase records.
+
+Marketing records where appropriate.
+
+Clearly label this as sample/demo data.
+
+Test:
+
+CSV uploads.
+
+Excel uploads.
+
+Missing columns.
+
+Duplicate records.
+
+Invalid numerical values.
+
+Different date formats.
+
+Empty datasets.
+
+Negative financial values.
+
+Insufficient historical data.
+
+Division by zero.
+
+Failed AI API requests.
+
+Large file uploads.
+
+User data isolation.
+
+Role permissions.
+
+Inventory entry and synchronization.
+
+Marketing entry and analysis.
+
+Product trend ranking.
+
+Forecast calculations and prediction intervals.
+
+Full Timeline reports.
+
+Monthly Focus reports.
+
+Quarterly Summary reports.
+
+PDF and Excel exports.
+
+GST calculations.
+
+Simulator calculations.
+
+Verify calculations against known test cases.
+
+Test the publicly deployed application, not only localhost.
+
+No major button should be decorative or nonfunctional.
+
+PART 20 — DEVELOPMENT PRIORITIES
+
+Follow this order so that the application is functional before optional enhancements are added.
+
+Priority 1 — Core problem-solving
+
+Industries vertical alignment.
+
+Authentication.
+
+Owner, Manager and Employee roles.
+
+Secure access control.
+
+File uploads.
+
+Data processing.
+
+Financial formulas.
+
+Business intelligence.
+
+Profit leakage detection.
+
+Context-aware recommendations.
+
+Working application.
+
+Priority 2 — Critical user-requested features
+
+Dynamic Inventory Intelligence input entries.
+
+Marketing Intelligence input entries.
+
+Price per Product synchronization.
+
+Multiple product Quick Ledger entries.
+
+Product trend classification.
+
+Functional Full Timeline report.
+
+Functional Monthly Focus report.
+
+Functional Quarterly Summary report.
+
+Lowest, Average and Highest revenue forecasts.
+
+GST & Taxation section.
+
+Priority 3 — Advanced intelligence
+
+Cross-module reasoning.
+
+Predictive analytics.
+
+Risk detection.
+
+What-if simulator.
+
+AI assistant.
+
+Business action tracker.
+
+Growth opportunity engine.
+
+Priority 4 — Additional modules and presentation
+
+Advanced reports.
+
+Data Trust Centre.
+
+Additional charts.
+
+Visual improvements.
+
+Demo material.
+
+Documentation enhancements.
+
+Do not sacrifice essential functionality to implement decorative features.
+
+PART 21 — HACK2SKILL COMPLIANCE
+
+Follow the official Hack2skill Participant Guidelines.
+
+The application must:
+
+Clearly identify the Industries vertical.
+
+Solve a clearly defined real-world business problem.
+
+Have a working end-to-end workflow.
+
+Use real logic, dynamic inputs and context-aware outputs.
+
+Handle invalid inputs and errors gracefully.
+
+Have a publicly accessible deployment URL.
+
+Be tested on the live deployment.
+
+Have a public GitHub repository.
+
+Maintain exactly one branch.
+
+Keep the repository under 10 MB.
+
+Include all essential source code.
+
+Never commit API keys, passwords or private credentials.
+
+Include an appropriate .gitignore.
+
+Avoid committing node_modules, virtual environments, large models, build folders and bulky datasets.
+
+Include a complete README.
+
+Remain accessible to evaluators without permission requests.
+
+The participant is an individual. Do not describe the submission as a team project.
+
+Do not claim that the application has been deployed, tested, submitted or approved unless that action has actually been completed.
+
+PART 22 — README AND FINAL SUBMISSION
+
+Generate a complete README.md containing:
+
+Project title.
+
+Selected vertical.
+
+Problem statement.
+
+Target audience.
+
+Proposed solution.
+
+Approach and underlying logic.
+
+Workflows.
+
+Decision-making methodology.
+
+Technology stack.
+
+Features.
+
+Usage instructions.
+
+Local setup instructions.
+
+Deployment instructions.
+
+Assumptions.
+
+Limitations.
+
+Live application URL.
+
+Include screenshots, sample inputs, sample outputs and testing evidence where useful.
+
+PART 23 — FINAL ACCEPTANCE CRITERIA
+
+The application is complete only when:
+
+Users can register and log in.
+
+Owner, Manager and Employee roles work correctly.
+
+Permissions are enforced on the backend.
+
+The Owner can manage users.
+
+Temporary credentials are generated securely.
+
+Users can upload real business data.
+
+The platform recognizes and processes data.
+
+Multiple products can be entered in one ledger entry.
+
+Product names and prices synchronize correctly.
+
+Inventory entries dynamically match uploaded products.
+
+Employees can view inventory but cannot edit it.
+
+Managers can edit inventory.
+
+Marketing input and analysis work.
+
+Product revenue ranking works correctly.
+
+GST & Taxation has a separate functional page.
+
+All three Reports sections work.
+
+Revenue forecasts show lowest, average and highest predictions.
+
+Mathematical calculations are accurate.
+
+Multiple intelligence modules generate results from the same dataset.
+
+Cross-module reasoning works.
+
+Business problems are identified with evidence.
+
+Recommendations include practical next steps.
+
+Forecasting respects data limitations.
+
+What-if simulations recalculate correctly.
+
+The AI assistant uses actual authorized business context.
+
+Reports can be exported.
+
+Actions can be tracked.
+
+Invalid inputs are handled gracefully.
+
+The interface works on desktop and mobile.
+
+No major button or feature is nonfunctional.
+
+The application is publicly deployed and tested.
+
+Source code is publicly available.
+
+README documentation is complete.
+
+PART 24 — FINAL DEVELOPMENT COMMAND
+
+Build and improve PIZPREDICT AI as a complete, functional and intelligent business problem-solving platform.
+
+Preserve all 12 intelligence modules and their relevant formulas. Connect them through a unified analytics and decision-making engine.
+
+Implement every additional requirement in this prompt, especially:
+
+Sign Up and Login.
+
+Owner, Manager and Employee role-based access.
+
+Secure automatic account credential generation.
+
+Dynamic Inventory Intelligence input entries.
+
+Marketing Intelligence input entry.
+
+Functional Full Timeline, Monthly Focus and Quarterly Summary reports.
+
+Lowest, Average and Highest revenue predictions.
+
+Price per Product synchronization.
+
+Multiple product entries in Quick Business Ledger Entry.
+
+Product revenue-based Trend classification.
+
+GST & Taxation as a separate section after Sales Intelligence.
+
+Generate as many useful business outputs as the available data logically supports.
+
+Do not reduce analytical depth unnecessarily.
+
+Do not invent missing information.
+
+Do not display unsupported predictions.
+
+Do not create disconnected dashboards.
+
+Do not create decorative or nonfunctional controls.
+
+Do not break existing working features while implementing changes.
+
+IMPORTANT DEVELOPMENT WORKFLOW:
+
+First inspect the existing project structure, database, components, pages and current functionality.
+
+Identify existing features that already work.
+
+Modify and improve the existing application instead of unnecessarily rebuilding it.
+
+Implement the features in the development priority order.
+
+Connect every input, calculation, database record, chart, report and output.
+
+Test all user roles and permissions.
+
+Test every new feature with real input and sample data.
+
+Fix errors before moving to the next development phase.
+
+Verify that the application works end to end.
+
+Prepare it for public deployment and Hack2skill evaluation.
+
+If a requested feature depends on missing information, explain what is missing and provide the best available alternative analysis.
+
+Prioritize real-world problem-solving, logical decision-making, contextual intelligence, accuracy, usability, security and reliable deployment.
+
+Final objective: PIZPREDICT AI must not merely display business numbers. It must convert business data into business understanding, business understanding into actionable decisions, and those decisions into measurable business improvement.
+
+Now inspect the existing project and implement the complete application. Do not stop after producing a plan, frontend mockup or dashboard design.
